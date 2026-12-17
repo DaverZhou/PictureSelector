@@ -7,12 +7,13 @@ static def releaseTime() {
 }
 
 android {
-    compileSdk 34
+    namespace "com.luck.pictureselector"
+    compileSdk 36
 
     defaultConfig {
         applicationId "com.luck.pictureselector"
-        minSdk 21
-        targetSdk 34
+        minSdk 23
+        targetSdk 36
         versionCode cfgs.versionCode
         versionName cfgs.versionName
     }
@@ -59,18 +60,20 @@ android {
         }
     }
 
-    dexOptions {
-        javaMaxHeapSize "4g"
-    }
-
     lintOptions {
         checkReleaseBuilds false
         abortOnError false
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 

@@ -29,7 +29,6 @@ import com.luck.picture.lib.style.PictureSelectorStyle;
 import com.luck.picture.lib.style.PictureWindowAnimationStyle;
 import com.luck.picture.lib.utils.ActivityCompatHelper;
 import com.luck.picture.lib.utils.DensityUtil;
-import com.luck.picture.lib.utils.DoubleUtils;
 
 import java.util.ArrayList;
 
@@ -208,9 +207,9 @@ public final class PictureSelectionPreviewModel {
         if (listView instanceof RecyclerView || listView instanceof ListView) {
             if (isPreviewZoomEffect) {
                 if (isFullScreenModel) {
-                    BuildRecycleItemViewParams.generateViewParams(listView, 0);
+                    BuildRecycleItemViewParams.generateViewParams(listView, 0, selectionConfig.previewItemBounds);
                 } else {
-                    BuildRecycleItemViewParams.generateViewParams(listView, DensityUtil.getStatusBarHeight(selector.getActivity()));
+                    BuildRecycleItemViewParams.generateViewParams(listView, DensityUtil.getStatusBarHeight(selector.getActivity()), selectionConfig.previewItemBounds);
                 }
             }
             selectionConfig.isPreviewZoomEffect = isPreviewZoomEffect;
@@ -326,7 +325,7 @@ public final class PictureSelectionPreviewModel {
      * @param list            preview data
      */
     public void startFragmentPreview(PictureSelectorPreviewFragment previewFragment, int currentPosition, boolean isDisplayDelete, ArrayList<LocalMedia> list) {
-        if (!DoubleUtils.isFastDoubleClick()) {
+        if (!selector.isDuplicateLaunch()) {
             Activity activity = selector.getActivity();
             if (activity == null) {
                 throw new NullPointerException("Activity cannot be null");
@@ -354,7 +353,7 @@ public final class PictureSelectionPreviewModel {
             if (ActivityCompatHelper.checkFragmentNonExits((FragmentActivity) activity, fragmentTag)) {
                 ArrayList<LocalMedia> previewData = new ArrayList<>(list);
                 previewFragment.setExternalPreviewData(currentPosition, previewData.size(), previewData, isDisplayDelete);
-                FragmentInjectManager.injectSystemRoomFragment(fragmentManager, fragmentTag, previewFragment);
+                FragmentInjectManager.injectSystemRoomFragment(fragmentManager, fragmentTag, previewFragment.bindRequest(selectionConfig));
             }
         }
     }
@@ -370,7 +369,7 @@ public final class PictureSelectionPreviewModel {
      *                        </p>
      */
     public void startActivityPreview(int currentPosition, boolean isDisplayDelete, ArrayList<LocalMedia> list) {
-        if (!DoubleUtils.isFastDoubleClick()) {
+        if (!selector.isDuplicateLaunch()) {
             Activity activity = selector.getActivity();
             if (activity == null) {
                 throw new NullPointerException("Activity cannot be null");
@@ -382,6 +381,7 @@ public final class PictureSelectionPreviewModel {
                 throw new NullPointerException("preview data is null");
             }
             Intent intent = new Intent(activity, PictureSelectorTransparentActivity.class);
+            intent.putExtra(SelectorProviders.EXTRA_REQUEST_ID, selectionConfig.requestId);
             selectionConfig.addSelectedPreviewResult(list);
             intent.putExtra(PictureConfig.EXTRA_EXTERNAL_PREVIEW, true);
             intent.putExtra(PictureConfig.EXTRA_MODE_TYPE_SOURCE, PictureConfig.MODE_TYPE_EXTERNAL_PREVIEW_SOURCE);

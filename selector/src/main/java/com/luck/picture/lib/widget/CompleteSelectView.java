@@ -55,7 +55,7 @@ public class CompleteSelectView extends LinearLayout {
         tvComplete = findViewById(R.id.ps_tv_complete);
         setGravity(Gravity.CENTER_VERTICAL);
         numberChangeAnimation = AnimationUtils.loadAnimation(getContext(), R.anim.ps_anim_modal_in);
-        config = SelectorProviders.getInstance().getSelectorConfig();
+        config = SelectorProviders.getInstance().forContext(getContext());
     }
 
     protected void inflateLayout() {

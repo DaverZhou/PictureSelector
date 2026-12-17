@@ -40,7 +40,6 @@ public class MagicalView extends FrameLayout {
 
     private int screenWidth;
     private int screenHeight;
-    private final int appInScreenHeight;
     private int targetImageTop;
     private int targetImageWidth;
     private int targetImageHeight;
@@ -65,9 +64,8 @@ public class MagicalView extends FrameLayout {
 
     public MagicalView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
-        selectorConfig = SelectorProviders.getInstance().getSelectorConfig();
+        selectorConfig = SelectorProviders.getInstance().forContext(context);
         isPreviewFullScreenMode = selectorConfig.isPreviewFullScreenMode;
-        appInScreenHeight = DensityUtil.getRealScreenHeight(getContext());
         getScreenSize();
         backgroundView = new View(context);
         backgroundView.setLayoutParams(new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -132,11 +130,18 @@ public class MagicalView extends FrameLayout {
      * getScreenSize
      */
     private void getScreenSize() {
-        screenWidth = DensityUtil.getRealScreenWidth(getContext());
+        android.graphics.Rect bounds = new android.graphics.Rect();
+        getWindowVisibleDisplayFrame(bounds);
+        if (getWidth() > 0 && getHeight() > 0) {
+            screenWidth = getWidth();
+            screenHeight = getHeight();
+            return;
+        }
+        screenWidth = bounds.width() > 0 ? bounds.width() : getResources().getDisplayMetrics().widthPixels;
         if (isPreviewFullScreenMode) {
-            screenHeight = DensityUtil.getRealScreenHeight(getContext());
+            screenHeight = bounds.height() > 0 ? bounds.height() : getResources().getDisplayMetrics().heightPixels;
         } else {
-            screenHeight = DensityUtil.getScreenHeight(getContext());
+            screenHeight = bounds.height() > 0 ? bounds.height() : DensityUtil.getScreenHeight(getContext());
         }
     }
 
@@ -153,7 +158,7 @@ public class MagicalView extends FrameLayout {
         float ratio = (float) imageWidth / (float) imageHeight;
         int displayHeight = (int) (screenWidth / ratio);
         if (displayHeight > screenHeight) {
-            screenHeight = appInScreenHeight;
+            screenHeight = getHeight() > 0 ? getHeight() : screenHeight;
             if (showImmediately) {
                 magicalWrapper.setWidth(screenWidth);
                 magicalWrapper.setHeight(screenHeight);

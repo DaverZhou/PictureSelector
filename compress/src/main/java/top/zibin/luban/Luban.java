@@ -2,7 +2,8 @@ package top.zibin.luban;
 
 import android.content.Context;
 import android.net.Uri;
-import android.os.AsyncTask;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -21,6 +22,8 @@ import top.zibin.luban.io.ArrayPoolProvide;
 
 @SuppressWarnings("unused")
 public class Luban implements Handler.Callback {
+    private static final Executor COMPRESS_EXECUTOR = Executors.newSingleThreadExecutor();
+
     private static final String TAG = "Luban";
     private static final String DEFAULT_DISK_CACHE_DIR = "luban_disk_cache";
     private static final int MSG_COMPRESS_SUCCESS = 0;
@@ -138,7 +141,7 @@ public class Luban implements Handler.Callback {
         while (iterator.hasNext()) {
             final InputStreamProvider path = iterator.next();
 
-            AsyncTask.SERIAL_EXECUTOR.execute(new Runnable() {
+            COMPRESS_EXECUTOR.execute(new Runnable() {
                 @Override
                 public void run() {
                     try {
@@ -154,6 +157,7 @@ public class Luban implements Handler.Callback {
                     } catch (Exception e) {
                         Message message = mHandler.obtainMessage(MSG_COMPRESS_ERROR);
                         message.arg1 = path.getIndex();
+                        message.obj = e;
                         Bundle bundle = new Bundle();
                         bundle.putString(KEY_SOURCE, path.getPath());
                         message.setData(bundle);

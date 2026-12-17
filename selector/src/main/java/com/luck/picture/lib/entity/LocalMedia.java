@@ -418,8 +418,8 @@ public class LocalMedia implements Parcelable {
         if (!(o instanceof LocalMedia)) return false;
         LocalMedia media = (LocalMedia) o;
         boolean isCompare = TextUtils.equals(getPath(), media.getPath())
-                || TextUtils.equals(getRealPath(), media.getRealPath())
-                || getId() == media.getId();
+                || (!TextUtils.isEmpty(getRealPath()) && TextUtils.equals(getRealPath(), media.getRealPath()))
+                || (getId() != 0 && getId() == media.getId());
         compareLocalMedia = isCompare ? media : null;
         return isCompare;
     }

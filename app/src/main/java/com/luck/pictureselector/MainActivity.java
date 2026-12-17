@@ -444,6 +444,7 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
             @Override
             public void openPicture() {
                 boolean mode = cb_mode.isChecked();
+                CheckBox captureForegroundService = findViewById(R.id.cb_capture_foreground_service);
                 if (mode) {
                     // 进入系统相册
                     if (cb_system_album.isChecked()) {
@@ -471,6 +472,7 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
                                 .setCropEngine(getCropFileEngine())
                                 .setCompressEngine(getCompressFileEngine())
                                 .setSandboxFileEngine(new MeSandboxFileEngine())
+                                .isCameraForegroundService(captureForegroundService.isChecked())
                                 .setCameraInterceptListener(getCustomCameraEvent())
                                 .setRecordAudioInterceptListener(new MeOnRecordAudioInterceptListener())
                                 .setSelectLimitTipsListener(new MeOnSelectLimitTipsListener())
@@ -555,6 +557,7 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
                     // 单独拍照
                     PictureSelectionCameraModel cameraModel = PictureSelector.create(MainActivity.this)
                             .openCamera(chooseMode)
+                            .isCameraForegroundService(captureForegroundService.isChecked())
                             .setCameraInterceptListener(getCustomCameraEvent())
                             .setRecordAudioInterceptListener(new MeOnRecordAudioInterceptListener())
                             .setCropEngine(getCropFileEngine())
@@ -1444,7 +1447,7 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
                     });
                 }
             });
-            uCrop.startEdit(fragment.requireActivity(), fragment, requestCode);
+            ((PictureCommonFragment) fragment).launchCrop(uCrop.getIntent(fragment.requireContext()), requestCode);
         }
     }
 
@@ -1457,7 +1460,7 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
         public void onRecordAudio(Fragment fragment, int requestCode) {
             String[] recordAudio = {Manifest.permission.RECORD_AUDIO};
             if (PermissionChecker.isCheckSelfPermission(fragment.getContext(), recordAudio)) {
-                startRecordSoundAction(fragment, requestCode);
+                startRecordSoundAction(fragment);
             } else {
                 addPermissionDescription(false, (ViewGroup) fragment.requireView(), recordAudio);
                 PermissionChecker.getInstance().requestPermissions(fragment,
@@ -1465,7 +1468,7 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
                             @Override
                             public void onGranted() {
                                 removePermissionDescription((ViewGroup) fragment.requireView());
-                                startRecordSoundAction(fragment, requestCode);
+                                startRecordSoundAction(fragment);
                             }
 
                             @Override
@@ -1481,15 +1484,10 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
      * 启动录音意图
      *
      * @param fragment
-     * @param requestCode
      */
-    private static void startRecordSoundAction(Fragment fragment, int requestCode) {
+    private static void startRecordSoundAction(Fragment fragment) {
         Intent recordAudioIntent = new Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION);
-        if (recordAudioIntent.resolveActivity(fragment.requireActivity().getPackageManager()) != null) {
-            fragment.startActivityForResult(recordAudioIntent, requestCode);
-        } else {
-            ToastUtils.showToast(fragment.getContext(), "The system is missing a recording component");
-        }
+        ((PictureCommonFragment) fragment).launchAudioRecorder(recordAudioIntent);
     }
 
     /**
@@ -1571,7 +1569,7 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
                     });
                 }
             });
-            uCrop.start(fragment.requireActivity(), fragment, requestCode);
+            ((PictureCommonFragment) fragment).launchCrop(uCrop.getIntent(fragment.requireContext()), requestCode);
         }
     }
 
@@ -1614,7 +1612,7 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
                 public void loadImage(Context context, Uri url, int maxWidth, int maxHeight, OnCallbackListener<Bitmap> call) {
                 }
             });
-            uCrop.start(fragment.requireActivity(), fragment, requestCode);
+            ((PictureCommonFragment) fragment).launchCrop(uCrop.getIntent(fragment.requireContext()), requestCode);
         }
     }
 
@@ -2287,11 +2285,10 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PictureConfig.CHOOSE_REQUEST && requestCode != PictureConfig.REQUEST_CAMERA) return;
         if (resultCode == RESULT_OK) {
-            if (requestCode == PictureConfig.CHOOSE_REQUEST || requestCode == PictureConfig.REQUEST_CAMERA) {
-                ArrayList<LocalMedia> result = PictureSelector.obtainSelectorList(data);
-                analyticalSelectResults(result);
-            }
+            ArrayList<LocalMedia> result = PictureSelector.obtainSelectorList(data);
+            analyticalSelectResults(result);
         } else if (resultCode == RESULT_CANCELED) {
             Log.i(TAG, "onActivityResult PictureSelector Cancel");
         }

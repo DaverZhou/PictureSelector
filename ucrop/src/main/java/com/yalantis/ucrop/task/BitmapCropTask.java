@@ -5,7 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.Matrix;
 import android.graphics.RectF;
 import android.net.Uri;
-import android.os.AsyncTask;
+
 import android.os.Build;
 import android.util.Log;
 
@@ -36,7 +36,7 @@ import java.lang.ref.WeakReference;
  * Then image is rotated accordingly.
  * Finally new Bitmap object is created and saved to file.
  */
-public class BitmapCropTask extends AsyncTask<Void, Void, Throwable> {
+public class BitmapCropTask {
     private static final int MIN_CROPPED_HEIGHT = 1;
 
     private static final String TAG = "BitmapCropTask";
@@ -89,9 +89,12 @@ public class BitmapCropTask extends AsyncTask<Void, Void, Throwable> {
         mCropCallback = cropCallback;
     }
 
-    @Override
+    public java.util.concurrent.Future<?> execute() {
+        return BitmapTaskExecutor.submit(this::doInBackground, this::onPostExecute, this::onPostExecute);
+    }
+
     @Nullable
-    protected Throwable doInBackground(Void... params) {
+    private Throwable doInBackground() {
         if (mViewBitmap == null) {
             return new NullPointerException("ViewBitmap is null");
         } else if (mViewBitmap.isRecycled()) {
@@ -267,8 +270,7 @@ public class BitmapCropTask extends AsyncTask<Void, Void, Throwable> {
                 || mCurrentAngle != 0;
     }
 
-    @Override
-    protected void onPostExecute(@Nullable Throwable t) {
+    private void onPostExecute(@Nullable Throwable t) {
         if (mCropCallback != null) {
             if (t == null) {
                 Uri uri;

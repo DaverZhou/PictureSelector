@@ -36,7 +36,11 @@ public final class SandboxFileLoader {
      * @param sandboxDir 资源目标路径
      */
     public static LocalMediaFolder loadInAppSandboxFolderFile(Context context, String sandboxDir) {
-        ArrayList<LocalMedia> list = loadInAppSandboxFile(context, sandboxDir);
+        return loadInAppSandboxFolderFile(context, sandboxDir, SelectorProviders.getInstance().forContext(context));
+    }
+
+    static LocalMediaFolder loadInAppSandboxFolderFile(Context context, String sandboxDir, SelectorConfig config) {
+        ArrayList<LocalMedia> list = loadInAppSandboxFile(context, sandboxDir, config);
         LocalMediaFolder folder = null;
         if (list != null && list.size() > 0) {
             SortUtils.sortLocalMediaAddedTime(list);
@@ -60,6 +64,10 @@ public final class SandboxFileLoader {
      * @param sandboxDir 资源目标路径
      */
     public static ArrayList<LocalMedia> loadInAppSandboxFile(Context context, String sandboxDir) {
+        return loadInAppSandboxFile(context, sandboxDir, SelectorProviders.getInstance().forContext(context));
+    }
+
+    static ArrayList<LocalMedia> loadInAppSandboxFile(Context context, String sandboxDir, SelectorConfig config) {
         if (TextUtils.isEmpty(sandboxDir)) {
             return null;
         }
@@ -75,7 +83,6 @@ public final class SandboxFileLoader {
             if (files == null) {
                 return list;
             }
-            SelectorConfig config = SelectorProviders.getInstance().getSelectorConfig();
             MessageDigest md = null;
             try {
                 md = MessageDigest.getInstance("MD5");

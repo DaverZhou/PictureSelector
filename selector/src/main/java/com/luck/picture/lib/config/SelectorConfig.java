@@ -36,10 +36,7 @@ import com.luck.picture.lib.interfaces.OnSelectFilterListener;
 import com.luck.picture.lib.interfaces.OnSelectLimitTipsListener;
 import com.luck.picture.lib.interfaces.OnVideoThumbnailEventListener;
 import com.luck.picture.lib.language.LanguageConfig;
-import com.luck.picture.lib.magical.BuildRecycleItemViewParams;
 import com.luck.picture.lib.style.PictureSelectorStyle;
-import com.luck.picture.lib.thread.PictureThreadUtils;
-import com.luck.picture.lib.utils.FileDirMap;
 import com.luck.picture.lib.utils.SdkVersionUtils;
 
 import java.util.ArrayList;
@@ -52,6 +49,16 @@ import java.util.List;
  */
 
 public final class SelectorConfig {
+    public final String requestId = java.util.UUID.randomUUID().toString();
+    private boolean resultDelivered;
+    public final ArrayList<com.luck.picture.lib.magical.ViewParams> previewItemBounds = new ArrayList<>();
+
+    public boolean markResultDelivered() {
+        if (resultDelivered) return false;
+        resultDelivered = true;
+        return true;
+    }
+
     public int chooseMode;
     public boolean isOnlyCamera;
     public boolean isDirectReturnSingle;
@@ -173,7 +180,7 @@ public final class SelectorConfig {
         selectMinFileSize = 0;
         recordVideoMaxSecond = 60;
         recordVideoMinSecond = 0;
-        imageSpanCount = PictureConfig.DEFAULT_SPAN_COUNT;
+        imageSpanCount = 0;
         isCameraAroundState = false;
         isWithVideoImage = false;
         isDisplayCamera = true;
@@ -387,9 +394,6 @@ public final class SelectorConfig {
         selectedResult.clear();
         albumDataSource.clear();
         selectedPreviewResult.clear();
-        PictureThreadUtils.cancel(PictureThreadUtils.getIoPool());
-        BuildRecycleItemViewParams.clear();
-        FileDirMap.clear();
-        LocalMedia.destroyPool();
+        previewItemBounds.clear();
     }
 }

@@ -153,9 +153,11 @@ public final class PictureSelector {
         return result != null ? result : new ArrayList<>();
     }
 
-    /**
-     * @return Activity.
-     */
+    boolean isDuplicateLaunch() {
+        Fragment fragment = getFragment();
+        return com.luck.picture.lib.utils.DoubleUtils.isFastDoubleClick(fragment != null ? fragment : getActivity());
+    }
+
     @Nullable
     Activity getActivity() {
         return mActivity.get();

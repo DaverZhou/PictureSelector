@@ -3,7 +3,6 @@ package com.luck.picture.lib.permissions;
 import android.Manifest;
 import android.content.Context;
 import android.os.Build;
-import android.util.Log;
 
 import androidx.annotation.RequiresApi;
 
@@ -92,7 +91,7 @@ public class PermissionConfig {
                         : new String[]{READ_EXTERNAL_STORAGE};
             }
         }
-        return new String[]{READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE};
+        return new String[]{READ_EXTERNAL_STORAGE};
     }
 
 }

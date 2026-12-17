@@ -4,6 +4,7 @@ import android.graphics.Rect;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 /**
@@ -27,6 +28,12 @@ public class GridSpacingItemDecoration extends RecyclerView.ItemDecoration {
     @Override
     public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, RecyclerView parent, RecyclerView.State state) {
         int position = parent.getChildAdapterPosition(view);
+        if (position == RecyclerView.NO_POSITION) {
+            outRect.setEmpty();
+            return;
+        }
+        RecyclerView.LayoutManager layout = parent.getLayoutManager();
+        int spanCount = layout instanceof GridLayoutManager ? ((GridLayoutManager) layout).getSpanCount() : this.spanCount;
         int column = position % spanCount;
         if (includeEdge) {
             outRect.left = spacing - column * spacing / spanCount;

@@ -200,6 +200,12 @@
                     android:textSize="14sp" />
 
                 <CheckBox
+                    android:id="@+id/cb_capture_foreground_service"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/capture_foreground_service" />
+
+                <CheckBox
                     android:id="@+id/cb_camera_zoom"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

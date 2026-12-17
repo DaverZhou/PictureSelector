@@ -63,7 +63,7 @@ public class TitleBar extends RelativeLayout implements View.OnClickListener {
         inflateLayout();
         setClickable(true);
         setFocusable(true);
-        config = SelectorProviders.getInstance().getSelectorConfig();
+        config = SelectorProviders.getInstance().forContext(getContext());
         viewTopStatusBar = findViewById(R.id.top_status_bar);
         titleBarLayout = findViewById(R.id.rl_title_bar);
         ivLeftBack = findViewById(R.id.ps_iv_left_back);

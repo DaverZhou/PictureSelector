@@ -37,8 +37,13 @@ public class PictureSelectorTransparentActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        initSelectorConfig();
+        selectorConfig = SelectorProviders.getInstance().forIntent(getIntent());
+        super.onCreate(selectorConfig == null ? null : savedInstanceState);
+        if (selectorConfig == null) {
+            setResult(RESULT_CANCELED);
+            finish();
+            return;
+        }
         immersive();
         setContentView(R.layout.ps_empty);
         if (isExternalPreview()) {
@@ -49,9 +54,6 @@ public class PictureSelectorTransparentActivity extends AppCompatActivity {
         setupFragment();
     }
 
-    private void initSelectorConfig() {
-        selectorConfig = SelectorProviders.getInstance().getSelectorConfig();
-    }
 
     private boolean isExternalPreview() {
         int modeTypeSource = getIntent().getIntExtra(PictureConfig.EXTRA_MODE_TYPE_SOURCE, 0);
@@ -59,9 +61,6 @@ public class PictureSelectorTransparentActivity extends AppCompatActivity {
     }
 
     private void immersive() {
-        if (selectorConfig.selectorStyle == null) {
-            SelectorProviders.getInstance().getSelectorConfig();
-        }
         SelectMainStyle mainStyle = selectorConfig.selectorStyle.getSelectMainStyle();
         int statusBarColor = mainStyle.getStatusBarColor();
         int navigationBarColor = mainStyle.getNavigationBarColor();
@@ -104,7 +103,7 @@ public class PictureSelectorTransparentActivity extends AppCompatActivity {
         FragmentManager supportFragmentManager = getSupportFragmentManager();
         Fragment fragment = supportFragmentManager.findFragmentByTag(fragmentTag);
         if (fragment != null) {
-            supportFragmentManager.beginTransaction().remove(fragment).commitAllowingStateLoss();
+            return;
         }
         FragmentInjectManager.injectSystemRoomFragment(supportFragmentManager, fragmentTag, targetFragment);
     }
@@ -125,7 +124,7 @@ public class PictureSelectorTransparentActivity extends AppCompatActivity {
     public void finish() {
         super.finish();
         int modeTypeSource = getIntent().getIntExtra(PictureConfig.EXTRA_MODE_TYPE_SOURCE, 0);
-        if (modeTypeSource == PictureConfig.MODE_TYPE_EXTERNAL_PREVIEW_SOURCE && !selectorConfig.isPreviewZoomEffect) {
+        if (selectorConfig != null && modeTypeSource == PictureConfig.MODE_TYPE_EXTERNAL_PREVIEW_SOURCE && !selectorConfig.isPreviewZoomEffect) {
             PictureWindowAnimationStyle windowAnimationStyle = selectorConfig.selectorStyle.getWindowAnimationStyle();
             overridePendingTransition(0, windowAnimationStyle.activityExitAnimation);
         } else {

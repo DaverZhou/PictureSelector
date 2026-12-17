@@ -54,7 +54,6 @@ import com.luck.picture.lib.interfaces.OnVideoThumbnailEventListener;
 import com.luck.picture.lib.language.LanguageConfig;
 import com.luck.picture.lib.style.PictureSelectorStyle;
 import com.luck.picture.lib.style.PictureWindowAnimationStyle;
-import com.luck.picture.lib.utils.DoubleUtils;
 import com.luck.picture.lib.utils.SdkVersionUtils;
 
 import java.util.ArrayList;
@@ -1403,7 +1402,7 @@ public final class PictureSelectionModel {
      * @param call
      */
     public void forResult(OnResultCallbackListener<LocalMedia> call) {
-        if (!DoubleUtils.isFastDoubleClick()) {
+        if (!selector.isDuplicateLaunch()) {
             Activity activity = selector.getActivity();
             if (activity == null) {
                 throw new NullPointerException("Activity cannot be null");
@@ -1419,6 +1418,7 @@ public final class PictureSelectionModel {
                 throw new NullPointerException("imageEngine is null,Please implement ImageEngine");
             }
             Intent intent = new Intent(activity, PictureSelectorSupporterActivity.class);
+            intent.putExtra(SelectorProviders.EXTRA_REQUEST_ID, selectionConfig.requestId);
             activity.startActivity(intent);
             PictureWindowAnimationStyle windowAnimationStyle = selectionConfig.selectorStyle.getWindowAnimationStyle();
             activity.overridePendingTransition(windowAnimationStyle.activityEnterAnimation, R.anim.ps_anim_fade_in);
@@ -1432,7 +1432,7 @@ public final class PictureSelectionModel {
      * @param requestCode
      */
     public void forResult(int requestCode) {
-        if (!DoubleUtils.isFastDoubleClick()) {
+        if (!selector.isDuplicateLaunch()) {
             Activity activity = selector.getActivity();
             if (activity == null) {
                 throw new NullPointerException("Activity cannot be null");
@@ -1443,6 +1443,7 @@ public final class PictureSelectionModel {
                 throw new NullPointerException("imageEngine is null,Please implement ImageEngine");
             }
             Intent intent = new Intent(activity, PictureSelectorSupporterActivity.class);
+            intent.putExtra(SelectorProviders.EXTRA_REQUEST_ID, selectionConfig.requestId);
             Fragment fragment = selector.getFragment();
             if (fragment != null) {
                 fragment.startActivityForResult(intent, requestCode);
@@ -1461,7 +1462,7 @@ public final class PictureSelectionModel {
      * @param launcher use {@link Activity.registerForActivityResult(ActivityResultContract, ActivityResultCallback)}
      */
     public void forResult(ActivityResultLauncher<Intent> launcher) {
-        if (!DoubleUtils.isFastDoubleClick()) {
+        if (!selector.isDuplicateLaunch()) {
             Activity activity = selector.getActivity();
             if (activity == null) {
                 throw new NullPointerException("Activity cannot be null");
@@ -1475,6 +1476,7 @@ public final class PictureSelectionModel {
                 throw new NullPointerException("imageEngine is null,Please implement ImageEngine");
             }
             Intent intent = new Intent(activity, PictureSelectorSupporterActivity.class);
+            intent.putExtra(SelectorProviders.EXTRA_REQUEST_ID, selectionConfig.requestId);
             launcher.launch(intent);
             PictureWindowAnimationStyle windowAnimationStyle = selectionConfig.selectorStyle.getWindowAnimationStyle();
             activity.overridePendingTransition(windowAnimationStyle.activityEnterAnimation, R.anim.ps_anim_fade_in);
@@ -1501,7 +1503,7 @@ public final class PictureSelectionModel {
         selectionConfig.isResultListenerBack = false;
         selectionConfig.isActivityResultBack = true;
         selectionConfig.onResultCallListener = null;
-        return new PictureSelectorFragment();
+        return new PictureSelectorFragment().bindRequest(selectionConfig);
     }
 
     /**
@@ -1529,7 +1531,7 @@ public final class PictureSelectionModel {
         if (fragmentManager == null) {
             throw new NullPointerException("FragmentManager cannot be null");
         }
-        PictureSelectorFragment selectorFragment = new PictureSelectorFragment();
+        PictureSelectorFragment selectorFragment = new PictureSelectorFragment().bindRequest(selectionConfig);
         Fragment fragment = fragmentManager.findFragmentByTag(selectorFragment.getFragmentTag());
         if (fragment != null) {
             fragmentManager.beginTransaction().remove(fragment).commitAllowingStateLoss();

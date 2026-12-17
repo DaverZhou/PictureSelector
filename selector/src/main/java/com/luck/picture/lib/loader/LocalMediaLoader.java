@@ -6,7 +6,6 @@ import android.provider.MediaStore;
 import android.text.TextUtils;
 
 import com.luck.picture.lib.R;
-import com.luck.picture.lib.config.FileSizeUnit;
 import com.luck.picture.lib.config.PictureConfig;
 import com.luck.picture.lib.config.PictureMimeType;
 import com.luck.picture.lib.config.SelectorConfig;
@@ -122,7 +121,7 @@ public final class LocalMediaLoader extends IBridgeMediaLoader {
                             } while (data.moveToNext());
 
                             LocalMediaFolder selfFolder = SandboxFileLoader
-                                    .loadInAppSandboxFolderFile(getContext(), getConfig().sandboxDir);
+                                    .loadInAppSandboxFolderFile(getContext(), getConfig().sandboxDir, getConfig());
                             if (selfFolder != null) {
                                 imageFolders.add(selfFolder);
                                 allImageFolder.setFolderTotalNum(allImageFolder.getFolderTotalNum() + selfFolder.getFolderTotalNum());
@@ -183,7 +182,7 @@ public final class LocalMediaLoader extends IBridgeMediaLoader {
 
             @Override
             public LocalMediaFolder doInBackground() {
-                return SandboxFileLoader.loadInAppSandboxFolderFile(getContext(), getConfig().sandboxDir);
+                return SandboxFileLoader.loadInAppSandboxFolderFile(getContext(), getConfig().sandboxDir, getConfig());
             }
 
             @Override
@@ -318,10 +317,6 @@ public final class LocalMediaLoader extends IBridgeMediaLoader {
         long bucketId = data.getLong(bucketIdColumn);
         if (TextUtils.isEmpty(fileName)) {
             fileName = PictureMimeType.getUrlToFileName(absolutePath);
-        }
-        if (getConfig().isFilterSizeDuration && size > 0 && size < FileSizeUnit.KB) {
-            // Filter out files less than 1KB
-            return null;
         }
         if (PictureMimeType.isHasVideo(mimeType) || PictureMimeType.isHasAudio(mimeType)) {
             if (getConfig().filterVideoMinSecond > 0 && duration < getConfig().filterVideoMinSecond) {

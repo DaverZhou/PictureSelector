@@ -92,6 +92,6 @@ public class PictureOnlyCameraFragment extends PictureCommonFragment {
             }
             onKeyBackFragmentFinish();
         }
-        PermissionConfig.CURRENT_REQUEST_PERMISSION = new String[]{};
+        pendingSettingsPermissions = null;
     }
 }

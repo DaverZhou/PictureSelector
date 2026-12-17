@@ -27,10 +27,15 @@ public class BuildRecycleItemViewParams {
     }
 
     public static ViewParams getItemViewParams(int position) {
-        return viewParams.size() > position ? viewParams.get(position) : null;
+        return position >= 0 && viewParams.size() > position ? viewParams.get(position) : null;
     }
 
     public static void generateViewParams(ViewGroup viewGroup, int statusBarHeight) {
+        generateViewParams(viewGroup, statusBarHeight, viewParams);
+    }
+
+    public static void generateViewParams(ViewGroup viewGroup, int statusBarHeight, List<ViewParams> target) {
+        target.clear();
         List<View> views = new ArrayList<>();
         int childCount;
         if (viewGroup instanceof RecyclerView) {
@@ -70,7 +75,6 @@ public class BuildRecycleItemViewParams {
         }
         lastPos = lastPos > totalCount ? totalCount - 1 : lastPos;
         fillPlaceHolder(views, totalCount, firstPos, lastPos);
-        viewParams.clear();
         for (int i = 0; i < views.size(); i++) {
             View view = views.get(i);
             ViewParams viewParam = new ViewParams();
@@ -87,7 +91,7 @@ public class BuildRecycleItemViewParams {
                 viewParam.setWidth(view.getWidth());
                 viewParam.setHeight(view.getHeight());
             }
-            viewParams.add(viewParam);
+            target.add(viewParam);
         }
     }
 

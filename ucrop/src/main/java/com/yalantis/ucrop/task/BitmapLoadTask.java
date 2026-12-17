@@ -5,7 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
 import android.net.Uri;
-import android.os.AsyncTask;
+
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -33,7 +33,7 @@ import okio.Sink;
  * inSampleSize is calculated based on requiredWidth property. However can be adjusted if OOM occurs.
  * If any EXIF config is found - bitmap is transformed properly.
  */
-public class BitmapLoadTask extends AsyncTask<Void, Void, BitmapLoadTask.BitmapWorkerResult> {
+public class BitmapLoadTask {
 
     private static final String TAG = "BitmapWorkerTask";
 
@@ -75,9 +75,12 @@ public class BitmapLoadTask extends AsyncTask<Void, Void, BitmapLoadTask.BitmapW
     }
 
 
-    @Override
+    public java.util.concurrent.Future<?> execute() {
+        return BitmapTaskExecutor.submit(this::doInBackground, this::onPostExecute, mBitmapLoadCallback::onFailure);
+    }
+
     @NonNull
-    protected BitmapWorkerResult doInBackground(Void... params) {
+    private BitmapWorkerResult doInBackground() {
         Context context = mContext.get();
         if (context == null) {
             return new BitmapWorkerResult(new NullPointerException("context is null"));
@@ -214,8 +217,7 @@ public class BitmapLoadTask extends AsyncTask<Void, Void, BitmapLoadTask.BitmapW
         }
     }
 
-    @Override
-    protected void onPostExecute(@NonNull BitmapWorkerResult result) {
+    private void onPostExecute(@NonNull BitmapWorkerResult result) {
         if (result.mBitmapWorkerException == null) {
             mBitmapLoadCallback.onBitmapLoaded(result.mBitmapResult, result.mExifInfo, mInputUri, mOutputUri);
         } else {

@@ -36,7 +36,6 @@ import com.luck.picture.lib.interfaces.OnResultCallbackListener;
 import com.luck.picture.lib.interfaces.OnSelectLimitTipsListener;
 import com.luck.picture.lib.interfaces.OnVideoThumbnailEventListener;
 import com.luck.picture.lib.language.LanguageConfig;
-import com.luck.picture.lib.utils.DoubleUtils;
 import com.luck.picture.lib.utils.SdkVersionUtils;
 
 import java.util.ArrayList;
@@ -616,7 +615,7 @@ public final class PictureSelectionCameraModel {
      * </p>
      */
     public void forResult() {
-        if (!DoubleUtils.isFastDoubleClick()) {
+        if (!selector.isDuplicateLaunch()) {
             Activity activity = selector.getActivity();
             if (activity == null) {
                 throw new NullPointerException("Activity cannot be null");
@@ -639,7 +638,7 @@ public final class PictureSelectionCameraModel {
                 fragmentManager.beginTransaction().remove(fragment).commitAllowingStateLoss();
             }
             FragmentInjectManager.injectSystemRoomFragment(fragmentManager,
-                    PictureOnlyCameraFragment.TAG, PictureOnlyCameraFragment.newInstance());
+                    PictureOnlyCameraFragment.TAG, PictureOnlyCameraFragment.newInstance().bindRequest(selectionConfig));
         }
     }
 
@@ -654,7 +653,7 @@ public final class PictureSelectionCameraModel {
      * @param call
      */
     public void forResult(OnResultCallbackListener<LocalMedia> call) {
-        if (!DoubleUtils.isFastDoubleClick()) {
+        if (!selector.isDuplicateLaunch()) {
             Activity activity = selector.getActivity();
             if (activity == null) {
                 throw new NullPointerException("Activity cannot be null");
@@ -678,7 +677,7 @@ public final class PictureSelectionCameraModel {
                 fragmentManager.beginTransaction().remove(fragment).commitAllowingStateLoss();
             }
             FragmentInjectManager.injectSystemRoomFragment(fragmentManager,
-                    PictureOnlyCameraFragment.TAG, PictureOnlyCameraFragment.newInstance());
+                    PictureOnlyCameraFragment.TAG, PictureOnlyCameraFragment.newInstance().bindRequest(selectionConfig));
         }
     }
 
@@ -753,7 +752,7 @@ public final class PictureSelectionCameraModel {
      * @param requestCode
      */
     public void forResultActivity(int requestCode) {
-        if (!DoubleUtils.isFastDoubleClick()) {
+        if (!selector.isDuplicateLaunch()) {
             Activity activity = selector.getActivity();
             if (activity == null) {
                 throw new NullPointerException("Activity cannot be null");
@@ -761,6 +760,7 @@ public final class PictureSelectionCameraModel {
             selectionConfig.isResultListenerBack = false;
             selectionConfig.isActivityResultBack = true;
             Intent intent = new Intent(activity, PictureSelectorTransparentActivity.class);
+            intent.putExtra(SelectorProviders.EXTRA_REQUEST_ID, selectionConfig.requestId);
             Fragment fragment = selector.getFragment();
             if (fragment != null) {
                 fragment.startActivityForResult(intent, requestCode);
@@ -780,7 +780,7 @@ public final class PictureSelectionCameraModel {
      * @param launcher use {@link Activity.registerForActivityResult( ActivityResultContract , ActivityResultCallback )}
      */
     public void forResultActivity(ActivityResultLauncher<Intent> launcher) {
-        if (!DoubleUtils.isFastDoubleClick()) {
+        if (!selector.isDuplicateLaunch()) {
             Activity activity = selector.getActivity();
             if (activity == null) {
                 throw new NullPointerException("Activity cannot be null");
@@ -791,6 +791,7 @@ public final class PictureSelectionCameraModel {
             selectionConfig.isResultListenerBack = false;
             selectionConfig.isActivityResultBack = true;
             Intent intent = new Intent(activity, PictureSelectorTransparentActivity.class);
+            intent.putExtra(SelectorProviders.EXTRA_REQUEST_ID, selectionConfig.requestId);
             launcher.launch(intent);
             activity.overridePendingTransition(R.anim.ps_anim_fade_in, 0);
         }
@@ -805,7 +806,7 @@ public final class PictureSelectionCameraModel {
      * @param call
      */
     public void forResultActivity(OnResultCallbackListener<LocalMedia> call) {
-        if (!DoubleUtils.isFastDoubleClick()) {
+        if (!selector.isDuplicateLaunch()) {
             Activity activity = selector.getActivity();
             if (activity == null) {
                 throw new NullPointerException("Activity cannot be null");
@@ -818,6 +819,7 @@ public final class PictureSelectionCameraModel {
             selectionConfig.isActivityResultBack = false;
             selectionConfig.onResultCallListener = call;
             Intent intent = new Intent(activity, PictureSelectorTransparentActivity.class);
+            intent.putExtra(SelectorProviders.EXTRA_REQUEST_ID, selectionConfig.requestId);
             activity.startActivity(intent);
             activity.overridePendingTransition(R.anim.ps_anim_fade_in, 0);
         }

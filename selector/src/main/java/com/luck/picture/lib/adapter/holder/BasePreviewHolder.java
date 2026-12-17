@@ -59,7 +59,7 @@ public abstract class BasePreviewHolder extends RecyclerView.ViewHolder {
 
     public BasePreviewHolder(@NonNull View itemView) {
         super(itemView);
-        this.selectorConfig = SelectorProviders.getInstance().getSelectorConfig();
+        this.selectorConfig = SelectorProviders.getInstance().forContext(itemView.getContext());
         this.screenWidth = DensityUtil.getRealScreenWidth(itemView.getContext());
         this.screenHeight = DensityUtil.getScreenHeight(itemView.getContext());
         this.screenAppInHeight = DensityUtil.getRealScreenHeight(itemView.getContext());

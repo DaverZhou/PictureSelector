@@ -34,7 +34,6 @@ import com.luck.picture.lib.interfaces.OnResultCallbackListener;
 import com.luck.picture.lib.interfaces.OnSelectFilterListener;
 import com.luck.picture.lib.interfaces.OnSelectLimitTipsListener;
 import com.luck.picture.lib.interfaces.OnVideoThumbnailEventListener;
-import com.luck.picture.lib.utils.DoubleUtils;
 import com.luck.picture.lib.utils.SdkVersionUtils;
 
 import java.util.Arrays;
@@ -53,6 +52,10 @@ public final class PictureSelectionSystemModel {
         selectionConfig = new SelectorConfig();
         SelectorProviders.getInstance().addSelectorConfigQueue(selectionConfig);
         selectionConfig.chooseMode = chooseMode;
+        selectionConfig.isWithVideoImage = chooseMode == SelectMimeType.ofAll();
+        // The system picker owns the selection count limit.
+        selectionConfig.maxSelectNum = Integer.MAX_VALUE;
+        selectionConfig.maxVideoSelectNum = Integer.MAX_VALUE;
         selectionConfig.isPreviewFullScreenMode = false;
         selectionConfig.isPreviewZoomEffect = false;
     }
@@ -356,7 +359,7 @@ public final class PictureSelectionSystemModel {
      * @param call
      */
     public void forSystemResult(OnResultCallbackListener<LocalMedia> call) {
-        if (!DoubleUtils.isFastDoubleClick()) {
+        if (!selector.isDuplicateLaunch()) {
             Activity activity = selector.getActivity();
             if (activity == null) {
                 throw new NullPointerException("Activity cannot be null");
@@ -379,7 +382,7 @@ public final class PictureSelectionSystemModel {
                 fragmentManager.beginTransaction().remove(fragment).commitAllowingStateLoss();
             }
             FragmentInjectManager.injectSystemRoomFragment(fragmentManager,
-                    PictureSelectorSystemFragment.TAG, PictureSelectorSystemFragment.newInstance());
+                    PictureSelectorSystemFragment.TAG, PictureSelectorSystemFragment.newInstance().bindRequest(selectionConfig));
         }
     }
 
@@ -395,7 +398,7 @@ public final class PictureSelectionSystemModel {
      * </p>
      */
     public void forSystemResult() {
-        if (!DoubleUtils.isFastDoubleClick()) {
+        if (!selector.isDuplicateLaunch()) {
             Activity activity = selector.getActivity();
             if (activity == null) {
                 throw new NullPointerException("Activity cannot be null");
@@ -420,7 +423,7 @@ public final class PictureSelectionSystemModel {
                 fragmentManager.beginTransaction().remove(fragment).commitAllowingStateLoss();
             }
             FragmentInjectManager.injectSystemRoomFragment(fragmentManager,
-                    PictureSelectorSystemFragment.TAG, PictureSelectorSystemFragment.newInstance());
+                    PictureSelectorSystemFragment.TAG, PictureSelectorSystemFragment.newInstance().bindRequest(selectionConfig));
         }
     }
 
@@ -431,7 +434,7 @@ public final class PictureSelectionSystemModel {
      * @param requestCode
      */
     public void forSystemResultActivity(int requestCode) {
-        if (!DoubleUtils.isFastDoubleClick()) {
+        if (!selector.isDuplicateLaunch()) {
             Activity activity = selector.getActivity();
             if (activity == null) {
                 throw new NullPointerException("Activity cannot be null");
@@ -439,6 +442,7 @@ public final class PictureSelectionSystemModel {
             selectionConfig.isResultListenerBack = false;
             selectionConfig.isActivityResultBack = true;
             Intent intent = new Intent(activity, PictureSelectorTransparentActivity.class);
+            intent.putExtra(SelectorProviders.EXTRA_REQUEST_ID, selectionConfig.requestId);
             intent.putExtra(PictureConfig.EXTRA_MODE_TYPE_SOURCE, PictureConfig.MODE_TYPE_SYSTEM_SOURCE);
             Fragment fragment = selector.getFragment();
             if (fragment != null) {
@@ -456,7 +460,7 @@ public final class PictureSelectionSystemModel {
      * @param launcher use {@link Activity.registerForActivityResult( ActivityResultContract , ActivityResultCallback )}
      */
     public void forSystemResultActivity(ActivityResultLauncher<Intent> launcher) {
-        if (!DoubleUtils.isFastDoubleClick()) {
+        if (!selector.isDuplicateLaunch()) {
             Activity activity = selector.getActivity();
             if (activity == null) {
                 throw new NullPointerException("Activity cannot be null");
@@ -467,6 +471,7 @@ public final class PictureSelectionSystemModel {
             selectionConfig.isResultListenerBack = false;
             selectionConfig.isActivityResultBack = true;
             Intent intent = new Intent(activity, PictureSelectorTransparentActivity.class);
+            intent.putExtra(SelectorProviders.EXTRA_REQUEST_ID, selectionConfig.requestId);
             intent.putExtra(PictureConfig.EXTRA_MODE_TYPE_SOURCE, PictureConfig.MODE_TYPE_SYSTEM_SOURCE);
             launcher.launch(intent);
             activity.overridePendingTransition(R.anim.ps_anim_fade_in, 0);
@@ -479,7 +484,7 @@ public final class PictureSelectionSystemModel {
      * @param call
      */
     public void forSystemResultActivity(OnResultCallbackListener<LocalMedia> call) {
-        if (!DoubleUtils.isFastDoubleClick()) {
+        if (!selector.isDuplicateLaunch()) {
             Activity activity = selector.getActivity();
             if (activity == null) {
                 throw new NullPointerException("Activity cannot be null");
@@ -492,6 +497,7 @@ public final class PictureSelectionSystemModel {
             selectionConfig.isActivityResultBack = false;
             selectionConfig.onResultCallListener = call;
             Intent intent = new Intent(activity, PictureSelectorTransparentActivity.class);
+            intent.putExtra(SelectorProviders.EXTRA_REQUEST_ID, selectionConfig.requestId);
             intent.putExtra(PictureConfig.EXTRA_MODE_TYPE_SOURCE, PictureConfig.MODE_TYPE_SYSTEM_SOURCE);
             activity.startActivity(intent);
             activity.overridePendingTransition(R.anim.ps_anim_fade_in, 0);

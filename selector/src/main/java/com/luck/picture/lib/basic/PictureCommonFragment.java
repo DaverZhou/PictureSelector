@@ -25,8 +25,15 @@ import android.view.animation.AnimationUtils;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
+import androidx.core.util.Consumer;
+import androidx.window.java.layout.WindowInfoTrackerCallbackAdapter;
+import androidx.window.layout.DisplayFeature;
+import androidx.window.layout.FoldingFeature;
+import androidx.window.layout.WindowInfoTracker;
+import androidx.window.layout.WindowLayoutInfo;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 
 import com.luck.picture.lib.R;
 import com.luck.picture.lib.app.PictureAppMaster;
@@ -83,6 +90,7 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -100,6 +108,41 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
      * PermissionResultCallback
      */
     private PermissionResultCallback mPermissionResultCallback;
+    protected String[] pendingSettingsPermissions;
+    private final androidx.activity.result.ActivityResultLauncher<Intent> cameraLauncher =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+                    result -> onActivityResult(PictureConfig.REQUEST_CAMERA, result.getResultCode(), result.getData()));
+
+    private final androidx.activity.result.ActivityResultLauncher<Intent> cropLauncher =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+                    result -> onActivityResult(Crop.REQUEST_CROP, result.getResultCode(), result.getData()));
+    private final androidx.activity.result.ActivityResultLauncher<Intent> editLauncher =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+                    result -> onActivityResult(Crop.REQUEST_EDIT_CROP, result.getResultCode(), result.getData()));
+
+    /** Launches an external crop or edit activity and routes its result to the current request. */
+    public void launchCrop(Intent intent, int requestCode) {
+        if (requestCode == Crop.REQUEST_EDIT_CROP) {
+            editLauncher.launch(intent);
+        } else if (requestCode == Crop.REQUEST_CROP) {
+            cropLauncher.launch(intent);
+        } else {
+            throw new IllegalArgumentException("Unknown crop request: " + requestCode);
+        }
+    }
+
+    /** Call after obtaining RECORD_AUDIO, while the picker is still visible. */
+    public void launchAudioRecorder(Intent intent) {
+        ForegroundService.startForegroundService(getAppContext(), selectorConfig.isCameraForegroundService,
+                SelectMimeType.TYPE_AUDIO, selectorConfig.requestId);
+        try {
+            cameraLauncher.launch(intent);
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            ForegroundService.stopService(getAppContext(), selectorConfig.requestId);
+            ToastUtils.showToast(getContext(), getString(R.string.ps_audio_recorder_unavailable));
+            if (selectorConfig.isOnlyCamera) onKeyBackFragmentFinish();
+        }
+    }
 
     /**
      * IBridgePictureBehavior
@@ -237,9 +280,10 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (mPermissionResultCallback != null) {
-            PermissionChecker.getInstance().onRequestPermissionsResult(getContext(),permissions,grantResults, mPermissionResultCallback);
+        if (requestCode == PermissionChecker.REQUEST_CODE && mPermissionResultCallback != null && isAdded()) {
+            PermissionResultCallback callback = mPermissionResultCallback;
             mPermissionResultCallback = null;
+            PermissionChecker.getInstance().onRequestPermissionsResult(requireActivity(), permissions, grantResults, callback);
         }
     }
 
@@ -254,7 +298,7 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
 
     @Override
     public void handlePermissionDenied(String[] permissionArray) {
-        PermissionConfig.CURRENT_REQUEST_PERMISSION = permissionArray;
+        pendingSettingsPermissions = permissionArray;
         if (selectorConfig.onPermissionDeniedListener != null) {
             onPermissionExplainEvent(false, permissionArray);
             selectorConfig.onPermissionDeniedListener
@@ -263,7 +307,7 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
                                 @Override
                                 public void onCall(Boolean isResult) {
                                     if (isResult) {
-                                        handlePermissionSettingResult(PermissionConfig.CURRENT_REQUEST_PERMISSION);
+                                        handlePermissionSettingResult(pendingSettingsPermissions);
                                     }
                                 }
                             });
@@ -281,9 +325,81 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
         return getActivity() instanceof PictureSelectorSupporterActivity || getActivity() instanceof PictureSelectorTransparentActivity;
     }
 
+    public <T extends PictureCommonFragment> T bindRequest(SelectorConfig config) {
+        Bundle args = getArguments() == null ? new Bundle() : getArguments();
+        args.putString(SelectorProviders.EXTRA_REQUEST_ID, config.requestId);
+        setArguments(args);
+        @SuppressWarnings("unchecked") T fragment = (T) this;
+        return fragment;
+    }
+
+    @NonNull
+    @Override
+    public LayoutInflater onGetLayoutInflater(@Nullable Bundle savedInstanceState) {
+        LayoutInflater inflater = super.onGetLayoutInflater(savedInstanceState);
+        return inflater.cloneInContext(new android.view.ContextThemeWrapper(inflater.getContext(), 0) {
+            @Override
+            public Object getSystemService(String name) {
+                if (SelectorProviders.EXTRA_REQUEST_ID.equals(name)) return selectorConfig;
+                return super.getSystemService(name);
+            }
+        });
+    }
+
+    private static WindowInfoTrackerCallbackAdapter windowTracker;
+    private Consumer<WindowLayoutInfo> windowListener;
+
+    private void observeSeparatingFold(View root) {
+        int left = root.getPaddingLeft(), top = root.getPaddingTop();
+        int right = root.getPaddingRight(), bottom = root.getPaddingBottom();
+        if (windowTracker == null) {
+            windowTracker = new WindowInfoTrackerCallbackAdapter(
+                    WindowInfoTracker.getOrCreate(requireContext().getApplicationContext()));
+        }
+        windowListener = info -> root.post(() -> {
+            if (getView() != root) return;
+            int[] location = new int[2];
+            root.getLocationInWindow(location);
+            int insetLeft = 0, insetTop = 0, insetRight = 0, insetBottom = 0;
+            for (DisplayFeature feature : info.getDisplayFeatures()) {
+                if (!(feature instanceof FoldingFeature) || !((FoldingFeature) feature).isSeparating()) continue;
+                android.graphics.Rect bounds = new android.graphics.Rect(feature.getBounds());
+                bounds.offset(-location[0], -location[1]);
+                if (((FoldingFeature) feature).getOrientation() == FoldingFeature.Orientation.VERTICAL
+                        && bounds.left > 0 && bounds.right < root.getWidth()) {
+                    if (bounds.left >= root.getWidth() - bounds.right) insetRight = root.getWidth() - bounds.left;
+                    else insetLeft = bounds.right;
+                } else if (((FoldingFeature) feature).getOrientation() == FoldingFeature.Orientation.HORIZONTAL
+                        && bounds.top > 0 && bounds.bottom < root.getHeight()) {
+                    if (bounds.top >= root.getHeight() - bounds.bottom) insetBottom = root.getHeight() - bounds.top;
+                    else insetTop = bounds.bottom;
+                }
+                break;
+            }
+            int newLeft = left + insetLeft, newTop = top + insetTop;
+            int newRight = right + insetRight, newBottom = bottom + insetBottom;
+            if (root.getPaddingLeft() != newLeft || root.getPaddingTop() != newTop
+                    || root.getPaddingRight() != newRight || root.getPaddingBottom() != newBottom) {
+                root.setPadding(newLeft, newTop, newRight, newBottom);
+            }
+        });
+        windowTracker.addWindowLayoutInfoListener(requireActivity(),
+                androidx.core.content.ContextCompat.getMainExecutor(requireContext()), windowListener);
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (windowListener != null) {
+            windowTracker.removeWindowLayoutInfoListener(windowListener);
+            windowListener = null;
+        }
+        super.onDestroyView();
+    }
+
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
+        if (selectorConfig == null) return null;
         if (getResourceId() != InjectResourceSource.DEFAULT_LAYOUT_RESOURCE) {
             return inflater.inflate(getResourceId(), container, false);
         }
@@ -293,7 +409,10 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        selectorConfig = SelectorProviders.getInstance().getSelectorConfig();
+        if (this instanceof com.luck.picture.lib.PictureSelectorFragment
+                || this instanceof com.luck.picture.lib.PictureSelectorPreviewFragment) {
+            observeSeparatingFold(view);
+        }
         FileDirMap.init(view.getContext());
         if (selectorConfig.viewLifecycle != null) {
             selectorConfig.viewLifecycle.onViewCreated(this, view, savedInstanceState);
@@ -362,6 +481,7 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
     @Nullable
     @Override
     public Animation onCreateAnimation(int transit, boolean enter, int nextAnim) {
+        if (selectorConfig == null) return super.onCreateAnimation(transit, enter, nextAnim);
         PictureWindowAnimationStyle windowAnimationStyle = selectorConfig.selectorStyle.getWindowAnimationStyle();
         Animation loadAnimation;
         if (enter) {
@@ -396,24 +516,7 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
 
     @Override
     public int confirmSelect(LocalMedia currentMedia, boolean isSelected) {
-        if (selectorConfig.onSelectFilterListener != null) {
-            if (selectorConfig.onSelectFilterListener.onSelectFilter(currentMedia)) {
-                boolean isSelectLimit = false;
-                if (selectorConfig.onSelectLimitTipsListener != null) {
-                    isSelectLimit = selectorConfig.onSelectLimitTipsListener
-                            .onSelectLimitTips(getAppContext(), currentMedia, selectorConfig, SelectLimitType.SELECT_NOT_SUPPORT_SELECT_LIMIT);
-                }
-                if (isSelectLimit) {
-                } else {
-                    ToastUtils.showToast(getAppContext(), getString(R.string.ps_select_no_support));
-                }
-                return SelectedManager.INVALID;
-            }
-        }
-        int checkSelectValidity = isCheckSelectValidity(currentMedia, isSelected);
-        if (checkSelectValidity != SelectedManager.SUCCESS) {
-            return SelectedManager.INVALID;
-        }
+        if (!canSelect(currentMedia, isSelected)) return SelectedManager.INVALID;
         List<LocalMedia> selectedResult = selectorConfig.getSelectedResult();
         int resultCode;
         if (isSelected) {
@@ -433,6 +536,28 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
         }
         sendSelectedChangeEvent(resultCode == SelectedManager.ADD_SUCCESS, currentMedia);
         return resultCode;
+    }
+
+    protected boolean canSelect(LocalMedia currentMedia, boolean isSelected) {
+        if (selectorConfig.onSelectFilterListener != null) {
+            if (selectorConfig.onSelectFilterListener.onSelectFilter(currentMedia)) {
+                boolean isSelectLimit = false;
+                if (selectorConfig.onSelectLimitTipsListener != null) {
+                    isSelectLimit = selectorConfig.onSelectLimitTipsListener
+                            .onSelectLimitTips(getAppContext(), currentMedia, selectorConfig, SelectLimitType.SELECT_NOT_SUPPORT_SELECT_LIMIT);
+                }
+                if (isSelectLimit) {
+                } else {
+                    ToastUtils.showToast(getAppContext(), getString(R.string.ps_select_no_support));
+                }
+                return false;
+            }
+        }
+        int checkSelectValidity = isCheckSelectValidity(currentMedia, isSelected);
+        if (checkSelectValidity != SelectedManager.SUCCESS) {
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -543,7 +668,7 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
                 }
             }
 
-            if (!isSelected && selectorConfig.selectMinDurationSecond > 0 && DateUtils.millisecondToSecond(duration) < selectorConfig.selectMinDurationSecond) {
+            if (!isSelected && selectorConfig.selectMinDurationSecond > 0 && duration < selectorConfig.selectMinDurationSecond) {
                 // 视频小于最低指定的长度
                 if (selectorConfig.onSelectLimitTipsListener != null) {
                     boolean isSelectLimit = selectorConfig.onSelectLimitTipsListener
@@ -557,7 +682,7 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
                 return true;
             }
 
-            if (!isSelected && selectorConfig.selectMaxDurationSecond > 0 && DateUtils.millisecondToSecond(duration) > selectorConfig.selectMaxDurationSecond) {
+            if (!isSelected && selectorConfig.selectMaxDurationSecond > 0 && duration > selectorConfig.selectMaxDurationSecond) {
                 // 视频时长超过了指定的长度
                 if (selectorConfig.onSelectLimitTipsListener != null) {
                     boolean isSelectLimit = selectorConfig.onSelectLimitTipsListener
@@ -651,7 +776,7 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
                     return true;
                 }
             }
-            if (!isSelected && selectorConfig.selectMinDurationSecond > 0 && DateUtils.millisecondToSecond(duration) < selectorConfig.selectMinDurationSecond) {
+            if (!isSelected && selectorConfig.selectMinDurationSecond > 0 && duration < selectorConfig.selectMinDurationSecond) {
                 // 视频小于最低指定的长度
                 if (selectorConfig.onSelectLimitTipsListener != null) {
                     boolean isSelectLimit = selectorConfig.onSelectLimitTipsListener
@@ -664,7 +789,7 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
                 return true;
             }
 
-            if (!isSelected && selectorConfig.selectMaxDurationSecond > 0 && DateUtils.millisecondToSecond(duration) > selectorConfig.selectMaxDurationSecond) {
+            if (!isSelected && selectorConfig.selectMaxDurationSecond > 0 && duration > selectorConfig.selectMaxDurationSecond) {
                 // 视频时长超过了指定的长度
                 if (selectorConfig.onSelectLimitTipsListener != null) {
                     boolean isSelectLimit = selectorConfig.onSelectLimitTipsListener
@@ -691,7 +816,7 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
                 }
             }
 
-            if (!isSelected && selectorConfig.selectMinDurationSecond > 0 && DateUtils.millisecondToSecond(duration) < selectorConfig.selectMinDurationSecond) {
+            if (!isSelected && selectorConfig.selectMinDurationSecond > 0 && duration < selectorConfig.selectMinDurationSecond) {
                 // 音频小于最低指定的长度
                 if (selectorConfig.onSelectLimitTipsListener != null) {
                     boolean isSelectLimit = selectorConfig.onSelectLimitTipsListener
@@ -703,7 +828,7 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
                 showTipsDialog(getString(R.string.ps_select_audio_min_second, selectorConfig.selectMinDurationSecond / 1000));
                 return true;
             }
-            if (!isSelected && selectorConfig.selectMaxDurationSecond > 0 && DateUtils.millisecondToSecond(duration) > selectorConfig.selectMaxDurationSecond) {
+            if (!isSelected && selectorConfig.selectMaxDurationSecond > 0 && duration > selectorConfig.selectMaxDurationSecond) {
                 // 音频时长超过了指定的长度
                 if (selectorConfig.onSelectLimitTipsListener != null) {
                     boolean isSelectLimit = selectorConfig.onSelectLimitTipsListener
@@ -738,7 +863,7 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
      *
      * @param tips
      */
-    private void showTipsDialog(String tips) {
+    protected void showTipsDialog(String tips) {
         if (ActivityCompatHelper.isDestroy(getActivity())) {
             return;
         }
@@ -907,14 +1032,13 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
             } else {
                 Intent cameraIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
                 if (cameraIntent.resolveActivity(getActivity().getPackageManager()) != null) {
-                    ForegroundService.startForegroundService(getAppContext(), selectorConfig.isCameraForegroundService);
                     Uri imageUri = MediaStoreUtils.createCameraOutImageUri(getAppContext(), selectorConfig);
                     if (imageUri != null) {
                         if (selectorConfig.isCameraAroundState) {
                             cameraIntent.putExtra(PictureConfig.CAMERA_FACING, PictureConfig.CAMERA_BEFORE);
                         }
                         cameraIntent.putExtra(MediaStore.EXTRA_OUTPUT, imageUri);
-                        startActivityForResult(cameraIntent, PictureConfig.REQUEST_CAMERA);
+                        launchCameraCapture(cameraIntent);
                     }
                 }
             }
@@ -954,7 +1078,6 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
             } else {
                 Intent cameraIntent = new Intent(MediaStore.ACTION_VIDEO_CAPTURE);
                 if (cameraIntent.resolveActivity(getActivity().getPackageManager()) != null) {
-                    ForegroundService.startForegroundService(getAppContext(), selectorConfig.isCameraForegroundService);
                     Uri videoUri = MediaStoreUtils.createCameraOutVideoUri(getAppContext(), selectorConfig);
                     if (videoUri != null) {
                         cameraIntent.putExtra(MediaStore.EXTRA_OUTPUT, videoUri);
@@ -964,7 +1087,7 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
                         cameraIntent.putExtra(PictureConfig.EXTRA_QUICK_CAPTURE, selectorConfig.isQuickCapture);
                         cameraIntent.putExtra(MediaStore.EXTRA_DURATION_LIMIT, selectorConfig.recordVideoMaxSecond);
                         cameraIntent.putExtra(MediaStore.EXTRA_VIDEO_QUALITY, selectorConfig.videoQuality);
-                        startActivityForResult(cameraIntent, PictureConfig.REQUEST_CAMERA);
+                        launchCameraCapture(cameraIntent);
                     }
                 }
             }
@@ -972,10 +1095,21 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
     }
 
 
+    private void launchCameraCapture(Intent intent) {
+        ForegroundService.startForegroundService(getAppContext(), selectorConfig.isCameraForegroundService,
+                SelectMimeType.TYPE_IMAGE, selectorConfig.requestId);
+        try {
+            cameraLauncher.launch(intent);
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            onActivityResult(PictureConfig.REQUEST_CAMERA, Activity.RESULT_CANCELED, null);
+        }
+    }
+
     @Override
     public void openSoundRecording() {
         if (selectorConfig.onRecordAudioListener != null) {
-            ForegroundService.startForegroundService(getAppContext(), selectorConfig.isCameraForegroundService);
+            ForegroundService.startForegroundService(getAppContext(), selectorConfig.isCameraForegroundService,
+                    SelectMimeType.TYPE_AUDIO, selectorConfig.requestId);
             selectorConfig.onRecordAudioListener.onRecordAudio(this, PictureConfig.REQUEST_CAMERA);
         } else {
             throw new NullPointerException(OnRecordAudioInterceptListener.class.getSimpleName() + " interface needs to be implemented for recording");
@@ -988,7 +1122,7 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
      */
     @Override
     public void onInterceptCameraEvent(int cameraMode) {
-        ForegroundService.startForegroundService(getAppContext(), selectorConfig.isCameraForegroundService);
+        ForegroundService.startForegroundService(getAppContext(), selectorConfig.isCameraForegroundService, cameraMode, selectorConfig.requestId);
         selectorConfig.onCameraInterceptListener.openCamera(this, cameraMode, PictureConfig.REQUEST_CAMERA);
     }
 
@@ -1065,6 +1199,7 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (selectorConfig == null) return;
         if (resultCode == Activity.RESULT_OK) {
             if (requestCode == PictureConfig.REQUEST_CAMERA) {
                 dispatchHandleCamera(data);
@@ -1076,7 +1211,8 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
                     if (selectedResult.size() == 1) {
                         LocalMedia media = selectedResult.get(0);
                         Uri output = Crop.getOutput(data);
-                        media.setCutPath(output != null ? output.getPath() : "");
+                        media.setCutPath(output == null ? "" : "content".equals(output.getScheme())
+                                ? output.toString() : output.getPath());
                         media.setCut(!TextUtils.isEmpty(media.getCutPath()));
                         media.setCropImageWidth(Crop.getOutputImageWidth(data));
                         media.setCropImageHeight(Crop.getOutputImageHeight(data));
@@ -1134,10 +1270,12 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
                     selectorConfig.cameraPath = "";
                 }
             } else if (requestCode == PictureConfig.REQUEST_GO_SETTING) {
-                handlePermissionSettingResult(PermissionConfig.CURRENT_REQUEST_PERMISSION);
+                handlePermissionSettingResult(pendingSettingsPermissions);
             }
         }
-        ForegroundService.stopService(getAppContext());
+        if (requestCode == PictureConfig.REQUEST_CAMERA && selectorConfig.isCameraForegroundService) {
+            ForegroundService.stopService(getAppContext(), selectorConfig.requestId);
+        }
     }
 
     /**
@@ -1369,11 +1507,54 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
     /**
      * 分发处理结果，比如压缩、裁剪、沙盒路径转换
      */
-    protected void dispatchTransformResult() {
-        if (checkCompleteSelectLimit()) {
-            return;
+    protected boolean pruneUnreadableSelection() {
+        boolean changed = false;
+        java.util.Iterator<LocalMedia> items = selectorConfig.getSelectedResult().iterator();
+        while (items.hasNext()) {
+            if (!canReadSelection(items.next().getPath())) {
+                items.remove();
+                changed = true;
+            }
         }
-        if (!isAdded()) {
+        return changed;
+    }
+
+    private boolean canReadSelection(String path) {
+        if (TextUtils.isEmpty(path) || PictureMimeType.isHasHttp(path)) return true;
+        if (!PictureMimeType.isContent(path)) return new File(path).canRead();
+        Uri uri = Uri.parse(path);
+        android.content.ContentResolver resolver = requireContext().getContentResolver();
+        // A cached URI grant can outlive its visibility in the selected-media collection.
+        if (PermissionUtil.hasSelectedVisualMediaAccess(requireContext()) && "media".equals(uri.getAuthority())
+                && uri.getPathSegments().size() == 4 && "media".equals(uri.getPathSegments().get(2))) {
+            List<String> segments = uri.getPathSegments();
+            Uri collection = new Uri.Builder().scheme("content").authority("media")
+                    .appendPath(segments.get(0)).appendPath(segments.get(1)).appendPath("media").build();
+            String idColumn = MediaStore.MediaColumns._ID;
+            try (android.database.Cursor row = resolver.query(collection, new String[]{idColumn},
+                    idColumn + " = ?", new String[]{segments.get(3)}, null)) {
+                if (row == null || !row.moveToFirst()) return false;
+            } catch (SecurityException e) {
+                return false;
+            }
+        }
+        try (android.os.ParcelFileDescriptor file = resolver.openFileDescriptor(uri, "r")) {
+            return file != null;
+        } catch (IOException | SecurityException e) {
+            return false;
+        }
+    }
+
+    protected void dispatchTransformResult() {
+        if (!isAdded()) return;
+        if (pruneUnreadableSelection()) {
+            ToastUtils.showToast(getContext(), getString(R.string.ps_jurisdiction));
+            if (selectorConfig.getSelectCount() == 0) {
+                onKeyBackFragmentFinish();
+                return;
+            }
+        }
+        if (checkCompleteSelectLimit()) {
             return;
         }
         ArrayList<LocalMedia> selectedResult = selectorConfig.getSelectedResult();
@@ -1845,7 +2026,18 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
      * 返回结果
      */
     private void onCallBackResult(ArrayList<LocalMedia> result) {
-        if (!ActivityCompatHelper.isDestroy(getActivity())) {
+        if (ActivityCompatHelper.isDestroy(getActivity())) return;
+        ArrayList<LocalMedia> readable = new ArrayList<>(result);
+        java.util.Iterator<LocalMedia> items = readable.iterator();
+        while (items.hasNext()) {
+            if (!canReadSelection(items.next().getAvailablePath())) items.remove();
+        }
+        if (readable.isEmpty() && !result.isEmpty()) {
+            onKeyBackFragmentFinish();
+            return;
+        }
+        if (selectorConfig.markResultDelivered()) {
+            result = readable;
             dismissLoading();
             if (selectorConfig.isActivityResultBack) {
                 getActivity().setResult(RESULT_OK, PictureSelector.putIntentResult(result));
@@ -1864,9 +2056,6 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
      */
     @Override
     public void initAppLanguage() {
-        if (selectorConfig == null) {
-            selectorConfig = SelectorProviders.getInstance().getSelectorConfig();
-        }
         if (selectorConfig != null && selectorConfig.language != LanguageConfig.UNKNOWN_LANGUAGE) {
             PictureLanguageUtils.setAppLanguage(getActivity(), selectorConfig.language, selectorConfig.defaultLanguage);
         }
@@ -1885,7 +2074,7 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
 
     @Override
     public void onKeyBackFragmentFinish() {
-        if (!ActivityCompatHelper.isDestroy(getActivity())) {
+        if (!ActivityCompatHelper.isDestroy(getActivity()) && selectorConfig.markResultDelivered()) {
             if (selectorConfig.isActivityResultBack) {
                 getActivity().setResult(Activity.RESULT_CANCELED);
                 onSelectFinish(Activity.RESULT_CANCELED, null);
@@ -1936,10 +2125,25 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
 
     @Override
     public void onAttach(@NonNull Context context) {
-        initAppLanguage();
-        onRecreateEngine();
         super.onAttach(context);
         this.context = context;
+        SelectorProviders providers = SelectorProviders.getInstance();
+        String requestId = getArguments() == null ? null : getArguments().getString(SelectorProviders.EXTRA_REQUEST_ID);
+        if (requestId == null && getActivity() != null) {
+            requestId = getActivity().getIntent().getStringExtra(SelectorProviders.EXTRA_REQUEST_ID);
+        }
+        selectorConfig = requestId == null ? providers.getSelectorConfig() : providers.findRequest(requestId);
+        if (selectorConfig != null) {
+            initAppLanguage();
+            onRecreateEngine();
+        } else {
+            // An embedded picker can be restored without its in-memory request.
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                if (!isAdded()) return;
+                onSelectFinish(Activity.RESULT_CANCELED, null);
+                removePickerFragment(this);
+            });
+        }
         if (getParentFragment() instanceof IBridgePictureBehavior) {
             iBridgePictureBehavior = (IBridgePictureBehavior) getParentFragment();
         } else if (context instanceof IBridgePictureBehavior) {
@@ -2006,13 +2210,30 @@ public abstract class PictureCommonFragment extends Fragment implements IPicture
                 List<Fragment> fragments = getActivity().getSupportFragmentManager().getFragments();
                 for (int i = 0; i < fragments.size(); i++) {
                     Fragment fragment = fragments.get(i);
-                    if (fragment instanceof PictureCommonFragment) {
-                        onBackCurrentFragment();
+                    if (fragment instanceof PictureCommonFragment
+                            && ((PictureCommonFragment) fragment).selectorConfig == selectorConfig) {
+                        if (selectorConfig.viewLifecycle != null) selectorConfig.viewLifecycle.onDestroy(fragment);
+                        removePickerFragment(fragment);
                     }
                 }
             }
         }
-        SelectorProviders.getInstance().destroy();
+        if (selectorConfig.isCameraForegroundService) {
+            ForegroundService.stopService(getAppContext(), selectorConfig.requestId);
+        }
+        SelectorProviders.getInstance().destroy(selectorConfig);
+    }
+
+    private static void removePickerFragment(Fragment fragment) {
+        FragmentManager manager = fragment.getParentFragmentManager();
+        if (manager.isStateSaved()) return;
+        int count = manager.getBackStackEntryCount();
+        FragmentManager.BackStackEntry entry = count == 0 ? null : manager.getBackStackEntryAt(count - 1);
+        if (entry != null && TextUtils.equals(entry.getName(), fragment.getTag())) {
+            manager.popBackStack(entry.getId(), FragmentManager.POP_BACK_STACK_INCLUSIVE);
+        } else {
+            manager.beginTransaction().remove(fragment).commit();
+        }
     }
 
     /**

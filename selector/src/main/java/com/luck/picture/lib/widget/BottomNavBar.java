@@ -50,7 +50,7 @@ public class BottomNavBar extends RelativeLayout implements View.OnClickListener
         inflateLayout();
         setClickable(true);
         setFocusable(true);
-        config = SelectorProviders.getInstance().getSelectorConfig();
+        config = SelectorProviders.getInstance().forContext(getContext());
         tvPreview = findViewById(R.id.ps_tv_preview);
         tvImageEditor = findViewById(R.id.ps_tv_editor);
         originalCheckbox = findViewById(R.id.cb_original);

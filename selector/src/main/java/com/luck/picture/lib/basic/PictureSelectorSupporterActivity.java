@@ -1,6 +1,5 @@
 package com.luck.picture.lib.basic;
 
-import android.content.Context;
 import android.content.res.Configuration;
 import android.os.Bundle;
 
@@ -30,16 +29,19 @@ public class PictureSelectorSupporterActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        initSelectorConfig();
+        selectorConfig = SelectorProviders.getInstance().forIntent(getIntent());
+        super.onCreate(selectorConfig == null ? null : savedInstanceState);
+        if (selectorConfig == null) {
+            setResult(RESULT_CANCELED);
+            finish();
+            return;
+        }
+        initAppLanguage();
         immersive();
         setContentView(R.layout.ps_activity_container);
         setupFragment();
     }
 
-    private void initSelectorConfig() {
-        selectorConfig = SelectorProviders.getInstance().getSelectorConfig();
-    }
 
     private void immersive() {
         SelectMainStyle mainStyle = selectorConfig.selectorStyle.getSelectMainStyle();
@@ -73,16 +75,6 @@ public class PictureSelectorSupporterActivity extends AppCompatActivity {
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         initAppLanguage();
-    }
-
-    @Override
-    protected void attachBaseContext(Context newBase) {
-        SelectorConfig selectorConfig = SelectorProviders.getInstance().getSelectorConfig();
-        if (selectorConfig != null) {
-            super.attachBaseContext(PictureContextWrapper.wrap(newBase, selectorConfig.language, selectorConfig.defaultLanguage));
-        } else {
-            super.attachBaseContext(newBase);
-        }
     }
 
     @Override

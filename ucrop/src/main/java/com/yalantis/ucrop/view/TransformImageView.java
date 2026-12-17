@@ -142,12 +142,24 @@ public class TransformImageView extends AppCompatImageView {
         return mExifInfo;
     }
 
+    private java.util.concurrent.Future<?> bitmapLoad;
+    private int imageRequest;
+
+    @Override
+    protected void onDetachedFromWindow() {
+        imageRequest++;
+        if (bitmapLoad != null) bitmapLoad.cancel(false);
+        super.onDetachedFromWindow();
+    }
+
     /**
      * This method takes an Uri as a parameter, then calls method to decode it into Bitmap with specified size.
      *
      * @param imageUri - image Uri
      */
     public void setImageUri(@NonNull Uri imageUri, @Nullable Uri outputUri, boolean isUseCustomBitmap) {
+        imageRequest++;
+        if (bitmapLoad != null) bitmapLoad.cancel(false);
         if (UCropDevelopConfig.imageEngine != null && isUseCustomBitmap) {
             useCustomLoaderCrop(imageUri, outputUri);
         } else {
@@ -162,11 +174,13 @@ public class TransformImageView extends AppCompatImageView {
      * @param outputUri
      */
     private void useCustomLoaderCrop(@NonNull final Uri imageUri, @Nullable final Uri outputUri) {
+        int request = imageRequest;
         int[] maxImageSize = BitmapLoadUtils.getMaxImageSize(getContext(), imageUri);
         if (maxImageSize[0] > 0 && maxImageSize[1] > 0) {
             UCropDevelopConfig.imageEngine.loadImage(getContext(), imageUri, maxImageSize[0], maxImageSize[1], new UCropImageEngine.OnCallbackListener<Bitmap>() {
                 @Override
                 public void onCall(Bitmap bitmap) {
+                    if (request != imageRequest) return;
                     if (bitmap == null) {
                         useDefaultLoaderCrop(imageUri, outputUri);
                     } else {
@@ -188,7 +202,7 @@ public class TransformImageView extends AppCompatImageView {
      */
     private void useDefaultLoaderCrop(@NonNull Uri imageUri, @Nullable Uri outputUri) {
         int maxBitmapSize = getMaxBitmapSize();
-        BitmapLoadUtils.decodeBitmapInBackground(getContext(), imageUri, outputUri, maxBitmapSize, maxBitmapSize,
+        bitmapLoad = BitmapLoadUtils.startDecode(getContext(), imageUri, outputUri, maxBitmapSize, maxBitmapSize,
                 new BitmapLoadCallback() {
 
                     @Override

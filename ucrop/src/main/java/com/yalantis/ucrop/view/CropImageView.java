@@ -6,7 +6,6 @@ import android.graphics.Bitmap;
 import android.graphics.Matrix;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
-import android.os.AsyncTask;
 import android.util.AttributeSet;
 
 import androidx.annotation.IntRange;
@@ -66,6 +65,14 @@ public class CropImageView extends TransformImageView {
         super(context, attrs, defStyle);
     }
 
+    private java.util.concurrent.Future<?> bitmapCrop;
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (bitmapCrop != null) bitmapCrop.cancel(false);
+        super.onDetachedFromWindow();
+    }
+
     /**
      * Cancels all current animations and sets image to fill crop area (without animation).
      * Then creates and executes {@link BitmapCropTask} with proper parameters.
@@ -87,8 +94,9 @@ public class CropImageView extends TransformImageView {
         cropParameters.setContentImageInputUri(getImageInputUri());
         cropParameters.setContentImageOutputUri(getImageOutputUri());
 
-        new BitmapCropTask(getContext(), getViewBitmap(), imageState, cropParameters, cropCallback)
-                .executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
+        if (bitmapCrop != null && !bitmapCrop.isDone()) return;
+        bitmapCrop = new BitmapCropTask(getContext(), getViewBitmap(), imageState, cropParameters, cropCallback)
+                .execute();
     }
 
     /**

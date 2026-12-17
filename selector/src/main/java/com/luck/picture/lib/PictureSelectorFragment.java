@@ -52,6 +52,7 @@ import com.luck.picture.lib.magical.BuildRecycleItemViewParams;
 import com.luck.picture.lib.manager.SelectedManager;
 import com.luck.picture.lib.permissions.PermissionChecker;
 import com.luck.picture.lib.permissions.PermissionConfig;
+import com.luck.picture.lib.permissions.PermissionUtil;
 import com.luck.picture.lib.permissions.PermissionResultCallback;
 import com.luck.picture.lib.style.PictureSelectorStyle;
 import com.luck.picture.lib.style.SelectMainStyle;
@@ -218,6 +219,7 @@ public class PictureSelectorFragment extends PictureCommonFragment
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
+        if (selectorConfig == null) return;
         outState.putInt(PictureConfig.EXTRA_ALL_FOLDER_SIZE, allFolderSize);
         outState.putInt(PictureConfig.EXTRA_CURRENT_PAGE, mPage);
         if (mRecycler != null) {
@@ -248,7 +250,9 @@ public class PictureSelectorFragment extends PictureCommonFragment
         initComplete();
         initRecycler(view);
         initBottomNavBar();
-        if (isMemoryRecycling) {
+        if (isMemoryRecycling && !selectorConfig.albumDataSource.isEmpty()) {
+            albumAccessGranted = true;
+            lastPartialAccess = PermissionUtil.hasSelectedVisualMediaAccess(requireContext());
             recoverSaveInstanceData();
         } else {
             requestLoadData();
@@ -424,6 +428,44 @@ public class PictureSelectorFragment extends PictureCommonFragment
     }
 
 
+    private boolean reloadOnResume;
+    private boolean albumAccessGranted;
+    private boolean lastPartialAccess;
+    private int mediaLoadGeneration;
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        reloadOnResume = selectorConfig != null && albumAccessGranted && !selectorConfig.isOnlySandboxDir;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (!reloadOnResume || getView() == null) return;
+        reloadOnResume = false;
+        String[] permissions = PermissionConfig.getReadPermissionArray(requireContext(), selectorConfig.chooseMode);
+        boolean allowed = selectorConfig.onPermissionsEventListener != null
+                ? selectorConfig.onPermissionsEventListener.hasPermissions(this, permissions)
+                : PermissionChecker.isCheckReadStorage(selectorConfig.chooseMode, requireContext());
+        if (!allowed) {
+            albumAccessGranted = false;
+            onKeyBackFragmentFinish();
+            return;
+        }
+        boolean selectionChanged = pruneUnreadableSelection();
+        if (selectionChanged) {
+            bottomNarBar.setSelectedChange();
+            completeSelectView.setSelectedChange(false);
+        }
+        boolean partialAccess = PermissionUtil.hasSelectedVisualMediaAccess(requireContext());
+        if (selectionChanged || partialAccess || lastPartialAccess) {
+            selectorConfig.currentLocalMediaFolder = null;
+            mAdapter.setDataAndDataSetChanged(new ArrayList<>());
+            beginLoadData();
+        }
+    }
+
     private void requestLoadData() {
         mAdapter.setDisplayCamera(isDisplayCamera);
         if (PermissionChecker.isCheckReadStorage(selectorConfig.chooseMode, getContext())) {
@@ -471,6 +513,9 @@ public class PictureSelectorFragment extends PictureCommonFragment
      * 开始获取数据
      */
     private void beginLoadData() {
+        albumAccessGranted = true;
+        lastPartialAccess = PermissionUtil.hasSelectedVisualMediaAccess(requireContext());
+        mediaLoadGeneration++;
         onPermissionExplainEvent(false, null);
         if (selectorConfig.isOnlySandboxDir) {
             loadOnlyInAppDirectoryAllMediaData();
@@ -489,8 +534,10 @@ public class PictureSelectorFragment extends PictureCommonFragment
         boolean isHasPermissions;
         if (selectorConfig.onPermissionsEventListener != null) {
             isHasPermissions = selectorConfig.onPermissionsEventListener.hasPermissions(this, permissions);
-        } else {
+        } else if (isHasCamera) {
             isHasPermissions = PermissionChecker.isCheckSelfPermission(getContext(), permissions);
+        } else {
+            isHasPermissions = PermissionChecker.isCheckReadStorage(selectorConfig.chooseMode, getContext());
         }
         if (isHasPermissions) {
             if (isHasCamera) {
@@ -506,7 +553,7 @@ public class PictureSelectorFragment extends PictureCommonFragment
                 onKeyBackFragmentFinish();
             }
         }
-        PermissionConfig.CURRENT_REQUEST_PERMISSION = new String[]{};
+        pendingSettingsPermissions = null;
     }
 
     /**
@@ -607,12 +654,13 @@ public class PictureSelectorFragment extends PictureCommonFragment
 
     @Override
     public void loadAllAlbumData() {
+        int generation = mediaLoadGeneration;
         if (selectorConfig.loaderDataEngine != null) {
             selectorConfig.loaderDataEngine.loadAllAlbumData(getContext(),
                     new OnQueryAllAlbumListener<LocalMediaFolder>() {
                         @Override
                         public void onComplete(List<LocalMediaFolder> result) {
-                            handleAllAlbumData(false, result);
+                            if (generation == mediaLoadGeneration && getView() != null) handleAllAlbumData(false, result);
                         }
                     });
         } else {
@@ -621,7 +669,7 @@ public class PictureSelectorFragment extends PictureCommonFragment
 
                 @Override
                 public void onComplete(List<LocalMediaFolder> result) {
-                    handleAllAlbumData(isPreload, result);
+                    if (generation == mediaLoadGeneration && getView() != null) handleAllAlbumData(isPreload, result);
                 }
             });
         }
@@ -680,6 +728,7 @@ public class PictureSelectorFragment extends PictureCommonFragment
 
     @Override
     public void loadFirstPageMediaData(long firstBucketId) {
+        int generation = mediaLoadGeneration;
         mPage = 1;
         mRecycler.setEnabledLoadMore(true);
         if (selectorConfig.loaderDataEngine != null) {
@@ -688,7 +737,7 @@ public class PictureSelectorFragment extends PictureCommonFragment
 
                         @Override
                         public void onComplete(ArrayList<LocalMedia> result, boolean isHasMore) {
-                            handleFirstPageMedia(result, isHasMore);
+                            if (generation == mediaLoadGeneration && getView() != null) handleFirstPageMedia(result, isHasMore);
                         }
                     });
         } else {
@@ -696,7 +745,7 @@ public class PictureSelectorFragment extends PictureCommonFragment
                     new OnQueryDataResultListener<LocalMedia>() {
                         @Override
                         public void onComplete(ArrayList<LocalMedia> result, boolean isHasMore) {
-                            handleFirstPageMedia(result, isHasMore);
+                            if (generation == mediaLoadGeneration && getView() != null) handleFirstPageMedia(result, isHasMore);
                         }
                     });
         }
@@ -776,17 +825,26 @@ public class PictureSelectorFragment extends PictureCommonFragment
         } else {
             mRecycler.setBackgroundColor(ContextCompat.getColor(getAppContext(), R.color.ps_color_black));
         }
-        int imageSpanCount = selectorConfig.imageSpanCount <= 0 ? PictureConfig.DEFAULT_SPAN_COUNT : selectorConfig.imageSpanCount;
+        int configuredSpanCount = selectorConfig.imageSpanCount;
+        int initialSpanCount = configuredSpanCount > 0 ? configuredSpanCount : PictureConfig.DEFAULT_SPAN_COUNT;
+        int spacing = StyleUtils.checkSizeValidity(selectMainStyle.getAdapterItemSpacingSize())
+                ? selectMainStyle.getAdapterItemSpacingSize() : DensityUtil.dip2px(view.getContext(), 1);
+        GridLayoutManager layoutManager = new GridLayoutManager(getContext(), initialSpanCount);
+        mRecycler.setLayoutManager(layoutManager);
         if (mRecycler.getItemDecorationCount() == 0) {
-            if (StyleUtils.checkSizeValidity(selectMainStyle.getAdapterItemSpacingSize())) {
-                mRecycler.addItemDecoration(new GridSpacingItemDecoration(imageSpanCount,
-                        selectMainStyle.getAdapterItemSpacingSize(), selectMainStyle.isAdapterItemIncludeEdge()));
-            } else {
-                mRecycler.addItemDecoration(new GridSpacingItemDecoration(imageSpanCount,
-                        DensityUtil.dip2px(view.getContext(), 1), selectMainStyle.isAdapterItemIncludeEdge()));
-            }
+            mRecycler.addItemDecoration(new GridSpacingItemDecoration(initialSpanCount, spacing,
+                    selectMainStyle.isAdapterItemIncludeEdge()));
         }
-        mRecycler.setLayoutManager(new GridLayoutManager(getContext(), imageSpanCount));
+        if (configuredSpanCount <= 0) {
+            int itemWidth = Math.max(1, DensityUtil.dip2px(view.getContext(), 96));
+            mRecycler.addOnLayoutChangeListener((recycler, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                int width = right - left - recycler.getPaddingLeft() - recycler.getPaddingRight();
+                int spanCount = Math.max(1, width / itemWidth);
+                if (width > 0 && layoutManager.getSpanCount() != spanCount) {
+                    layoutManager.setSpanCount(spanCount);
+                }
+            });
+        }
         RecyclerView.ItemAnimator itemAnimator = mRecycler.getItemAnimator();
         if (itemAnimator != null) {
             ((SimpleItemAnimator) itemAnimator).setSupportsChangeAnimations(false);
@@ -995,7 +1053,8 @@ public class PictureSelectorFragment extends PictureCommonFragment
             }
             if (!isBottomPreview && selectorConfig.isPreviewZoomEffect) {
                 BuildRecycleItemViewParams.generateViewParams(mRecycler,
-                        selectorConfig.isPreviewFullScreenMode ? 0 : DensityUtil.getStatusBarHeight(getContext()));
+                        selectorConfig.isPreviewFullScreenMode ? 0 : DensityUtil.getStatusBarHeight(getContext()),
+                        selectorConfig.previewItemBounds);
             }
             if (selectorConfig.onPreviewInterceptListener != null) {
                 selectorConfig.onPreviewInterceptListener
@@ -1006,7 +1065,7 @@ public class PictureSelectorFragment extends PictureCommonFragment
                     PictureSelectorPreviewFragment previewFragment = PictureSelectorPreviewFragment.newInstance();
                     previewFragment.setInternalPreviewData(isBottomPreview, titleBar.getTitleText(), mAdapter.isDisplayCamera(),
                             position, totalNum, mPage, currentBucketId, data);
-                    FragmentInjectManager.injectFragment(getActivity(), PictureSelectorPreviewFragment.TAG, previewFragment);
+                    FragmentInjectManager.injectFragment(getActivity(), PictureSelectorPreviewFragment.TAG, previewFragment.bindRequest(selectorConfig));
                 }
             }
         }
@@ -1018,10 +1077,12 @@ public class PictureSelectorFragment extends PictureCommonFragment
         // 主要是针对添加PictureSelectorFragment方式下
         long enterAnimationDuration = getEnterAnimationDuration();
         if (enterAnimationDuration > 0) {
-            requireView().postDelayed(new Runnable() {
+            View view = requireView();
+            int generation = mediaLoadGeneration;
+            view.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    setAdapterDataComplete(result);
+                    if (getView() == view && generation == mediaLoadGeneration) setAdapterDataComplete(result);
                 }
             }, enterAnimationDuration);
         } else {
@@ -1047,10 +1108,12 @@ public class PictureSelectorFragment extends PictureCommonFragment
     public void onRecyclerViewPreloadMore() {
         if (isMemoryRecycling) {
             // 这里延迟是拍照导致的页面被回收，Fragment的重创会快于相机的onActivityResult的
-            requireView().postDelayed(new Runnable() {
+            View view = requireView();
+            int generation = mediaLoadGeneration;
+            view.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    loadMoreMediaData();
+                    if (getView() == view && generation == mediaLoadGeneration) loadMoreMediaData();
                 }
             }, 350);
         } else {
@@ -1063,6 +1126,7 @@ public class PictureSelectorFragment extends PictureCommonFragment
      */
     @Override
     public void loadMoreMediaData() {
+        int generation = mediaLoadGeneration;
         if (mRecycler.isEnabledLoadMore()) {
             mPage++;
             LocalMediaFolder localMediaFolder = selectorConfig.currentLocalMediaFolder;
@@ -1072,7 +1136,7 @@ public class PictureSelectorFragment extends PictureCommonFragment
                         selectorConfig.pageSize, selectorConfig.pageSize, new OnQueryDataResultListener<LocalMedia>() {
                             @Override
                             public void onComplete(ArrayList<LocalMedia> result, boolean isHasMore) {
-                                handleMoreMediaData(result, isHasMore);
+                                if (generation == mediaLoadGeneration && getView() != null) handleMoreMediaData(result, isHasMore);
                             }
                         });
             } else {
@@ -1080,7 +1144,7 @@ public class PictureSelectorFragment extends PictureCommonFragment
                         new OnQueryDataResultListener<LocalMedia>() {
                             @Override
                             public void onComplete(ArrayList<LocalMedia> result, boolean isHasMore) {
-                                handleMoreMediaData(result, isHasMore);
+                                if (generation == mediaLoadGeneration && getView() != null) handleMoreMediaData(result, isHasMore);
                             }
                         });
             }

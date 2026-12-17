@@ -59,7 +59,6 @@ import com.luck.picture.lib.interfaces.OnQueryDataResultListener;
 import com.luck.picture.lib.loader.IBridgeMediaLoader;
 import com.luck.picture.lib.loader.LocalMediaLoader;
 import com.luck.picture.lib.loader.LocalMediaPageLoader;
-import com.luck.picture.lib.magical.BuildRecycleItemViewParams;
 import com.luck.picture.lib.magical.MagicalView;
 import com.luck.picture.lib.magical.OnMagicalViewCallback;
 import com.luck.picture.lib.magical.ViewParams;
@@ -246,14 +245,25 @@ public class PictureSelectorPreviewFragment extends PictureCommonFragment {
         super.onViewCreated(view, savedInstanceState);
         reStartSavedInstance(savedInstanceState);
         isSaveInstanceState = savedInstanceState != null;
-        screenWidth = DensityUtil.getRealScreenWidth(getContext());
-        screenHeight = DensityUtil.getScreenHeight(getContext());
+        android.graphics.Rect windowBounds = new android.graphics.Rect();
+        view.getWindowVisibleDisplayFrame(windowBounds);
+        screenWidth = windowBounds.width() > 0 ? windowBounds.width() : view.getResources().getDisplayMetrics().widthPixels;
+        screenHeight = windowBounds.height() > 0 ? windowBounds.height() : DensityUtil.getScreenHeight(getContext());
         titleBar = view.findViewById(R.id.title_bar);
         tvSelected = view.findViewById(R.id.ps_tv_selected);
         tvSelectedWord = view.findViewById(R.id.ps_tv_selected_word);
         selectClickArea = view.findViewById(R.id.select_click_area);
         completeSelectView = view.findViewById(R.id.ps_complete_select);
         magicalView = view.findViewById(R.id.magical);
+        magicalView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r > l && b > t) {
+                screenWidth = r - l;
+                screenHeight = b - t;
+                if (or > ol && ob > ot && (l != ol || t != ot || r != or || b != ob)) {
+                    selectorConfig.previewItemBounds.clear();
+                }
+            }
+        });
         viewPager = new ViewPager2(getContext());
         bottomNarBar = view.findViewById(R.id.bottom_nar_bar);
         magicalView.setMagicalContent(viewPager);
@@ -427,7 +437,7 @@ public class PictureSelectorPreviewFragment extends PictureCommonFragment {
      * @param isResetSize
      */
     protected void onMojitoBeginBackMinFinish(boolean isResetSize) {
-        ViewParams itemViewParams = BuildRecycleItemViewParams.getItemViewParams(isShowCamera ? curPosition + 1 : curPosition);
+        ViewParams itemViewParams = getItemViewParams(isShowCamera ? curPosition + 1 : curPosition);
         if (itemViewParams == null) {
             return;
         }
@@ -491,12 +501,13 @@ public class PictureSelectorPreviewFragment extends PictureCommonFragment {
         outState.putBoolean(PictureConfig.EXTRA_DISPLAY_CAMERA, isShowCamera);
         outState.putBoolean(PictureConfig.EXTRA_BOTTOM_PREVIEW, isInternalBottomPreview);
         outState.putString(PictureConfig.EXTRA_CURRENT_ALBUM_NAME, currentAlbum);
-        selectorConfig.addSelectedPreviewResult(mData);
+        if (selectorConfig != null) selectorConfig.addSelectedPreviewResult(mData);
     }
 
     @Nullable
     @Override
     public Animation onCreateAnimation(int transit, boolean enter, int nextAnim) {
+        if (selectorConfig == null) return super.onCreateAnimation(transit, enter, nextAnim);
         if (isHasMagicalEffect()) {
             // config.isPreviewZoomEffect模式下使用缩放动画
             return null;
@@ -531,6 +542,12 @@ public class PictureSelectorPreviewFragment extends PictureCommonFragment {
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        if (getView() != null) {
+            android.graphics.Rect windowBounds = new android.graphics.Rect();
+            getView().getWindowVisibleDisplayFrame(windowBounds);
+            if (windowBounds.width() > 0) screenWidth = windowBounds.width();
+            if (windowBounds.height() > 0) screenHeight = windowBounds.height();
+        }
         if (isHasMagicalEffect() && mData.size() > curPosition) {
             LocalMedia media = mData.get(curPosition);
             if (PictureMimeType.isHasVideo(media.getMimeType())) {
@@ -551,8 +568,13 @@ public class PictureSelectorPreviewFragment extends PictureCommonFragment {
         }
     }
 
+    private ViewParams getItemViewParams(int position) {
+        return position >= 0 && position < selectorConfig.previewItemBounds.size()
+                ? selectorConfig.previewItemBounds.get(position) : null;
+    }
+
     private void changeViewParams(int[] size) {
-        ViewParams viewParams = BuildRecycleItemViewParams.getItemViewParams(isShowCamera ? curPosition + 1 : curPosition);
+        ViewParams viewParams = getItemViewParams(isShowCamera ? curPosition + 1 : curPosition);
         if (viewParams == null || size[0] == 0 || size[1] == 0) {
             magicalView.setViewParams(0, 0, 0, 0, size[0], size[1]);
             magicalView.resetStartNormal(size[0], size[1], false);
@@ -1211,7 +1233,7 @@ public class PictureSelectorPreviewFragment extends PictureCommonFragment {
      */
     private void start(int[] size) {
         magicalView.changeRealScreenHeight(size[0], size[1], false);
-        ViewParams viewParams = BuildRecycleItemViewParams.getItemViewParams(isShowCamera ? curPosition + 1 : curPosition);
+        ViewParams viewParams = getItemViewParams(isShowCamera ? curPosition + 1 : curPosition);
         if (viewParams == null || (size[0] == 0 && size[1] == 0)) {
             viewPager.post(new Runnable() {
                 @Override
@@ -1518,7 +1540,7 @@ public class PictureSelectorPreviewFragment extends PictureCommonFragment {
      */
     private void setMagicalViewParams(int imageWidth, int imageHeight, int position) {
         magicalView.changeRealScreenHeight(imageWidth, imageHeight, true);
-        ViewParams viewParams = BuildRecycleItemViewParams.getItemViewParams(isShowCamera ? position + 1 : position);
+        ViewParams viewParams = getItemViewParams(isShowCamera ? position + 1 : position);
         if (viewParams == null || imageWidth == 0 || imageHeight == 0) {
             magicalView.setViewParams(0, 0, 0, 0, imageWidth, imageHeight);
         } else {

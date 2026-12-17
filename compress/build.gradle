@@ -1,20 +1,11 @@
 apply plugin: 'com.android.library'
 
-buildscript {
-    repositories {
-        jcenter()
-    }
-    dependencies {
-        classpath 'com.jfrog.bintray.gradle:gradle-bintray-plugin:1.7.3'
-    }
-}
-
 android {
-    compileSdkVersion 27
+    namespace "top.zibin.luban"
+    compileSdk 36
 
     defaultConfig {
-        minSdkVersion 14
-        targetSdkVersion 27
+        minSdk 23
     }
     buildTypes {
         release {

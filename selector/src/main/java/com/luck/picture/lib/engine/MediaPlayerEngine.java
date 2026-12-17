@@ -35,7 +35,7 @@ public class MediaPlayerEngine implements VideoPlayerEngine<MediaPlayerView> {
         MediaPlayer mediaPlayer = player.getMediaPlayer();
         MediaPlayerView.VideoSurfaceView surfaceView = player.getSurfaceView();
         surfaceView.setZOrderOnTop(PictureMimeType.isHasHttp(availablePath));
-        SelectorConfig config = SelectorProviders.getInstance().getSelectorConfig();
+        SelectorConfig config = SelectorProviders.getInstance().forContext(player.getContext());
         mediaPlayer.setLooping(config.isLoopAutoPlay);
         player.start(availablePath);
     }

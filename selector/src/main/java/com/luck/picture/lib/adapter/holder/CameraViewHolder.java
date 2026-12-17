@@ -19,7 +19,7 @@ public class CameraViewHolder extends BaseRecyclerMediaHolder {
     public CameraViewHolder(View itemView) {
         super(itemView);
         TextView tvCamera = itemView.findViewById(R.id.tvCamera);
-        selectorConfig = SelectorProviders.getInstance().getSelectorConfig();
+        selectorConfig = SelectorProviders.getInstance().forContext(itemView.getContext());
         SelectMainStyle adapterStyle = selectorConfig.selectorStyle.getSelectMainStyle();
         int background = adapterStyle.getAdapterCameraBackgroundColor();
         if (StyleUtils.checkStyleValidity(background)) {

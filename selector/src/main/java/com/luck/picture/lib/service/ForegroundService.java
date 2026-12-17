@@ -1,6 +1,12 @@
 package com.luck.picture.lib.service;
 
+import android.Manifest;
 import android.app.Notification;
+import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.util.Log;
+import androidx.core.content.ContextCompat;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
@@ -14,9 +20,7 @@ import androidx.core.app.NotificationCompat;
 
 import com.luck.picture.lib.BuildConfig;
 import com.luck.picture.lib.R;
-import com.luck.picture.lib.config.SelectorConfig;
 import com.luck.picture.lib.config.SelectMimeType;
-import com.luck.picture.lib.config.SelectorProviders;
 import com.luck.picture.lib.utils.SdkVersionUtils;
 
 /**
@@ -28,29 +32,38 @@ public class ForegroundService extends Service {
     private static final String CHANNEL_ID = BuildConfig.LIBRARY_PACKAGE_NAME + "." + ForegroundService.class.getName();
     private static final String CHANNEL_NAME = BuildConfig.LIBRARY_PACKAGE_NAME;
     private static final int NOTIFICATION_ID = 1;
-    private static boolean isForegroundServiceIng = false;
 
     @Override
     public IBinder onBind(Intent intent) {
         return null;
     }
 
-    @Override
-    public void onCreate() {
-        super.onCreate();
-        Notification notification = createForegroundNotification();
-        startForeground(NOTIFICATION_ID, notification);
-    }
+    private static final String EXTRA_AUDIO = "audio";
+    private static String requestedOwner;
+    private static final String LEGACY_OWNER = "legacy";
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        ForegroundService.isForegroundServiceIng = true;
-        return super.onStartCommand(intent, flags, startId);
+        boolean audio = intent != null && intent.getBooleanExtra(EXTRA_AUDIO, false);
+        try {
+            Notification notification = createForegroundNotification(audio);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                startForeground(NOTIFICATION_ID, notification, audio
+                        ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                        : ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
+            } else {
+                startForeground(NOTIFICATION_ID, notification);
+            }
+        } catch (SecurityException | IllegalStateException e) {
+            Log.w(CHANNEL_NAME, "Capture foreground service could not start", e);
+            requestedOwner = null;
+            stopSelf(startId);
+        }
+        return START_NOT_STICKY;
     }
 
     @Override
     public void onDestroy() {
-        ForegroundService.isForegroundServiceIng = false;
         stopForeground(true);
         super.onDestroy();
     }
@@ -60,7 +73,7 @@ public class ForegroundService extends Service {
      *
      * @return
      */
-    private Notification createForegroundNotification() {
+    private Notification createForegroundNotification(boolean audio) {
         int importance = 0;
         if (SdkVersionUtils.isMaxN()) {
             importance = NotificationManager.IMPORTANCE_HIGH;
@@ -74,8 +87,7 @@ public class ForegroundService extends Service {
             NotificationManager notificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             notificationManager.createNotificationChannel(channel);
         }
-        SelectorConfig config = SelectorProviders.getInstance().getSelectorConfig();
-        String contentText = config.chooseMode == SelectMimeType.ofAudio()
+        String contentText = audio
                 ? getString(R.string.ps_use_sound) : getString(R.string.ps_use_camera);
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ps_ic_trans_1px)
@@ -100,34 +112,37 @@ public class ForegroundService extends Service {
      *
      * @param context
      */
-    public static void startForegroundService(Context context, boolean isCameraForegroundService) {
+    public static void startForegroundService(Context context, boolean enabled) {
+        startForegroundService(context, enabled, SelectMimeType.TYPE_IMAGE);
+    }
+
+    public static void startForegroundService(Context context, boolean enabled, int captureType) {
+        startForegroundService(context, enabled, captureType, LEGACY_OWNER);
+    }
+
+    public static void startForegroundService(Context context, boolean enabled, int captureType, String requestId) {
+        if (!enabled || context == null) return;
+        if (requestedOwner != null) return;
+        boolean audio = captureType == SelectMimeType.TYPE_AUDIO;
+        String permission = audio ? Manifest.permission.RECORD_AUDIO : Manifest.permission.CAMERA;
+        if (ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) return;
+        Intent intent = new Intent(context, ForegroundService.class).putExtra(EXTRA_AUDIO, audio);
         try {
-            if (!isForegroundServiceIng && isCameraForegroundService) {
-                Intent intent = new Intent(context, ForegroundService.class);
-                if (SdkVersionUtils.isO()) {
-                    context.startForegroundService(intent);
-                } else {
-                    context.startService(intent);
-                }
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
+            ContextCompat.startForegroundService(context, intent);
+            requestedOwner = requestId;
+        } catch (SecurityException | IllegalStateException e) {
+            Log.w(CHANNEL_NAME, "Capture foreground service could not be requested", e);
         }
     }
 
-    /**
-     * stop foreground service
-     *
-     * @param context
-     */
     public static void stopService(Context context) {
-        try {
-            if (isForegroundServiceIng) {
-                Intent foregroundService = new Intent(context, ForegroundService.class);
-                context.stopService(foregroundService);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
+        stopService(context, LEGACY_OWNER);
+    }
+
+    public static void stopService(Context context, String requestId) {
+        if (context != null && requestId.equals(requestedOwner)) {
+            requestedOwner = null;
+            context.stopService(new Intent(context, ForegroundService.class));
         }
     }
 }

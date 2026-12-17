@@ -1,11 +1,15 @@
 apply plugin: 'com.android.library'
 
 android {
-    compileSdk 34
+    namespace "com.luck.picture.lib"
+    compileSdk 36
+
+    buildFeatures {
+        buildConfig = true
+    }
 
     defaultConfig {
-        minSdk 19
-        targetSdk 34
+        minSdk 23
 
         vectorDrawables.useSupportLibrary = true
     }
@@ -40,4 +44,6 @@ dependencies {
     implementation "androidx.exifinterface:exifinterface:${cfgs.exifinterface_version}"
     implementation "androidx.viewpager2:viewpager2:${cfgs.viewpage2}"
     implementation "androidx.constraintlayout:constraintlayout:${cfgs.constraintlayout}"
+    implementation "androidx.window:window-java:1.0.0"
+
 }

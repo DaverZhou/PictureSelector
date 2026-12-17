@@ -27,7 +27,7 @@ import java.util.List;
  */
 public class PermissionChecker {
 
-    private static final int REQUEST_CODE = 10086;
+    public static final int REQUEST_CODE = 10086;
 
     private static PermissionChecker mInstance;
 
@@ -82,7 +82,6 @@ public class PermissionChecker {
                 String[] requestArray = new String[permissionList.size()];
                 permissionList.toArray(requestArray);
                 fragment.requestPermissions(requestArray, requestCode);
-                ActivityCompat.requestPermissions(activity, requestArray, requestCode);
             } else {
                 if (permissionResultCallback != null) {
                     permissionResultCallback.onGranted();
@@ -128,19 +127,26 @@ public class PermissionChecker {
      * 检查读写权限是否存在
      */
     public static boolean isCheckReadStorage(int chooseMode, Context context) {
-        if (SdkVersionUtils.isTIRAMISU()) {
-            if (chooseMode == SelectMimeType.ofImage()) {
-                return PermissionChecker.isCheckReadImages(context);
-            } else if (chooseMode == SelectMimeType.ofVideo()) {
-                return PermissionChecker.isCheckReadVideo(context);
-            } else if (chooseMode == SelectMimeType.ofAudio()) {
-                return PermissionChecker.isCheckReadAudio(context);
-            } else {
-                return PermissionChecker.isCheckReadImages(context) && PermissionChecker.isCheckReadVideo(context);
-            }
-        } else {
-            return PermissionChecker.isCheckReadExternalStorage(context);
+        if (context == null) {
+            return false;
         }
+        if (!SdkVersionUtils.isTIRAMISU()
+                || context.getApplicationInfo().targetSdkVersion < Build.VERSION_CODES.TIRAMISU) {
+            return isCheckReadExternalStorage(context);
+        }
+        if (chooseMode == SelectMimeType.ofAudio()) {
+            return isCheckReadAudio(context);
+        }
+        if (PermissionUtil.hasSelectedVisualMediaAccess(context)) {
+            return true;
+        }
+        if (chooseMode == SelectMimeType.ofImage()) {
+            return isCheckReadImages(context);
+        }
+        if (chooseMode == SelectMimeType.ofVideo()) {
+            return isCheckReadVideo(context);
+        }
+        return isCheckReadImages(context) && isCheckReadVideo(context);
     }
 
 
