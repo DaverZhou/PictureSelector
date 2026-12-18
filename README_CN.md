@@ -160,7 +160,20 @@ PictureSelector.create(this)
 });
 ```
 
-使用系统相册
+按 Android 版本自动选择相册
+
+```java
+PictureSelector.create(this)
+        .openAutoGallery(SelectMimeType.ofImage())
+        .setImageEngine(GlideEngine.createGlideEngine())
+        .setSelectionMode(SelectModeConfig.MULTIPLE)
+        .setMaxSelectNum(9)
+        .forResult(callback);
+```
+
+API 33 及以上使用系统选择器，API 32 及以下使用自定义相册。两条路径共用 `OnResultCallbackListener<LocalMedia>`。可以用 `configureGallery(...)` 设置自定义相册样式，或用 `configureSystemGallery(...)` 配置系统分支的裁剪、压缩等选项。应用的权限声明仍需按上面的说明配置。
+
+直接使用系统相册
 
 ```sh
 PictureSelector.create(this)

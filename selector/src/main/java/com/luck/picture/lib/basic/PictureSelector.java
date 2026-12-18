@@ -90,6 +90,16 @@ public final class PictureSelector {
     }
 
     /**
+     * API 33 及以上使用系统选择器，API 32 及以下使用 PictureSelector 自定义相册。
+     * 在旧设备上选择图片或视频时，需要设置图片加载引擎并声明相册读取权限。
+     *
+     * @param chooseMode 通过 {@link SelectMimeType} 指定要选择的媒体类型
+     */
+    public PictureSelectionAutoModel openAutoGallery(int chooseMode) {
+        return new PictureSelectionAutoModel(this, chooseMode);
+    }
+
+    /**
      * @param chooseMode only use camera，images or video or audio
      * @return LocalMedia PictureSelectionModel
      * Use {@link SelectMimeType}
