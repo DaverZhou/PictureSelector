@@ -53,7 +53,7 @@ public final class PictureSelectionSystemModel {
         SelectorProviders.getInstance().addSelectorConfigQueue(selectionConfig);
         selectionConfig.chooseMode = chooseMode;
         selectionConfig.isWithVideoImage = chooseMode == SelectMimeType.ofAll();
-        // The system picker owns the selection count limit.
+        // The system picker owns the default selection count limit.
         selectionConfig.maxSelectNum = Integer.MAX_VALUE;
         selectionConfig.maxVideoSelectNum = Integer.MAX_VALUE;
         selectionConfig.isPreviewFullScreenMode = false;
@@ -70,6 +70,26 @@ public final class PictureSelectionSystemModel {
      */
     public PictureSelectionSystemModel setSelectionMode(int selectionMode) {
         selectionConfig.selectionMode = selectionMode;
+        return this;
+    }
+
+    /** Sets the maximum number of returned items in multiple selection mode. */
+    public PictureSelectionSystemModel setMaxSelectNum(int maxSelectNum) {
+        selectionConfig.maxSelectNum = maxSelectNum;
+        return this;
+    }
+
+    /** Sets the video limit for mixed selection. Video-only mode uses the overall limit. */
+    public PictureSelectionSystemModel setMaxVideoSelectNum(int maxVideoSelectNum) {
+        selectionConfig.maxVideoSelectNum = selectionConfig.chooseMode == SelectMimeType.ofVideo()
+                ? 0 : maxVideoSelectNum;
+        return this;
+    }
+
+    /** Controls whether images and videos may be returned together in all-media mode. */
+    public PictureSelectionSystemModel isWithSelectVideoImage(boolean isWithVideoImage) {
+        selectionConfig.isWithVideoImage = selectionConfig.chooseMode == SelectMimeType.ofAll()
+                && isWithVideoImage;
         return this;
     }
 

@@ -7,6 +7,8 @@ import android.widget.Button;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.luck.picture.lib.utils.SdkVersionUtils;
+
 public class SimpleActivity extends AppCompatActivity implements View.OnClickListener {
 
     @Override
@@ -18,7 +20,11 @@ public class SimpleActivity extends AppCompatActivity implements View.OnClickLis
         Button btn_only_query_data = findViewById(R.id.btn_only_query_data);
         btn_activity.setOnClickListener(this);
         btn_inject_fragment.setOnClickListener(this);
-        btn_only_query_data.setOnClickListener(this);
+        if (SdkVersionUtils.isTIRAMISU()) {
+            btn_only_query_data.setVisibility(View.GONE);
+        } else {
+            btn_only_query_data.setOnClickListener(this);
+        }
     }
 
     @Override

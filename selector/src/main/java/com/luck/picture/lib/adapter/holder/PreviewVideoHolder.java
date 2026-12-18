@@ -268,7 +268,7 @@ public class PreviewVideoHolder extends BasePreviewHolder {
     public void onViewAttachedToWindow() {
         if (selectorConfig.videoPlayerEngine != null) {
             selectorConfig.videoPlayerEngine.onPlayerAttachedToWindow(videoPlayer);
-            selectorConfig.videoPlayerEngine.addPlayListener(mPlayerListener);
+            selectorConfig.videoPlayerEngine.addPlayListener(videoPlayer, mPlayerListener);
         }
     }
 
@@ -276,7 +276,7 @@ public class PreviewVideoHolder extends BasePreviewHolder {
     public void onViewDetachedFromWindow() {
         if (selectorConfig.videoPlayerEngine != null) {
             selectorConfig.videoPlayerEngine.onPlayerDetachedFromWindow(videoPlayer);
-            selectorConfig.videoPlayerEngine.removePlayListener(mPlayerListener);
+            selectorConfig.videoPlayerEngine.removePlayListener(videoPlayer, mPlayerListener);
         }
         playerDefaultUI();
     }
@@ -296,7 +296,7 @@ public class PreviewVideoHolder extends BasePreviewHolder {
     @Override
     public void release() {
         if (selectorConfig.videoPlayerEngine != null) {
-            selectorConfig.videoPlayerEngine.removePlayListener(mPlayerListener);
+            selectorConfig.videoPlayerEngine.removePlayListener(videoPlayer, mPlayerListener);
             selectorConfig.videoPlayerEngine.destroy(videoPlayer);
         }
     }

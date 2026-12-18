@@ -313,10 +313,10 @@
                         android:textSize="14sp" />
 
                     <RadioButton
-                        android:id="@+id/rb_ijk_player"
+                        android:id="@+id/rb_gsy_player"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="IjkPlayer"
+                        android:text="GSY"
                         android:textColor="@color/app_color_53575e"
                         android:textSize="14sp" />
 
@@ -553,15 +553,6 @@
                         android:text="Coil"
                         android:textSize="14sp" />
                 </RadioGroup>
-
-                <CheckBox
-                    android:id="@+id/cb_system_album"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:text="使用系统图库 (仅支持部分api)"
-                    android:textColor="@color/app_color_53575e"
-                    android:textSize="14sp" />
 
                 <CheckBox
                     android:id="@+id/cb_attach_system_mode"

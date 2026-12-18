@@ -62,6 +62,15 @@ public interface VideoPlayerEngine<T> {
      */
     void removePlayListener(OnPlayerListener playerListener);
 
+    /** Registers callbacks for one preview view when the engine supports view-scoped events. */
+    default void addPlayListener(T player, OnPlayerListener playerListener) {
+        addPlayListener(playerListener);
+    }
+
+    default void removePlayListener(T player, OnPlayerListener playerListener) {
+        removePlayListener(playerListener);
+    }
+
     /**
      * Player attached to window
      *

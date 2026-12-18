@@ -54,12 +54,6 @@ android {
         }
     }
 
-    sourceSets {
-        main {
-            jniLibs.srcDirs = ['libs']
-        }
-    }
-
     lintOptions {
         checkReleaseBuilds false
         abortOnError false
@@ -82,7 +76,8 @@ dependencies {
     implementation project(':compress')
     implementation project(':ucrop')
     implementation project(":camerax")
-    implementation project(":ijkplayer-java")
+    implementation 'io.github.carguo:gsyvideoplayer-java:15.0.0'
+    implementation 'io.github.carguo:gsyvideoplayer-exo2:15.0.0'
     implementation 'androidx.navigation:navigation-fragment-ktx:2.3.5'
     implementation 'androidx.navigation:navigation-ui-ktx:2.3.5'
     debugImplementation 'com.squareup.leakcanary:leakcanary-android:2.8'

@@ -91,6 +91,10 @@ dependencies {
 
 权限使用说明，请参阅 [文档](https://github.com/LuckSiege/PictureSelector/wiki/PictureSelector-3.0-%E6%9D%83%E9%99%90%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E)
 
+示例 App 在 Android 13（API 33）及以上调用 `openSystemGallery(...)`，在 API 32 及以下调用 `openGallery(...)`。如果你的 Google Play 发布版采用同样的分流，旧版相册只需声明 `READ_EXTERNAL_STORAGE` 并设置 `android:maxSdkVersion="32"`。系统选择器通过所选文件的 URI 授权访问。检查发布包的合并 Manifest，确保没有 `READ_MEDIA_IMAGES` 和 `READ_MEDIA_VIDEO`。
+
+以下为自定义相册、拍摄等功能涉及的权限，请按实际使用的功能选择。
+
 ```sh
 <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
 <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
@@ -161,7 +165,7 @@ PictureSelector.create(this)
 ```sh
 PictureSelector.create(this)
      .openSystemGallery(SelectMimeType.ofImage())
-     .forResult(new OnResultCallbackListener<LocalMedia>() {
+     .forSystemResult(new OnResultCallbackListener<LocalMedia>() {
         @Override
         public void onResult(ArrayList<LocalMedia> result) {
 

@@ -21,6 +21,7 @@ import com.luck.picture.lib.entity.MediaExtraInfo;
 import com.luck.picture.lib.immersive.ImmersiveManager;
 import com.luck.picture.lib.interfaces.OnResultCallbackListener;
 import com.luck.picture.lib.utils.MediaUtils;
+import com.luck.picture.lib.utils.SdkVersionUtils;
 
 import java.util.ArrayList;
 
@@ -43,31 +44,39 @@ public class InjectFragmentActivity extends AppCompatActivity implements IBridge
         findViewById(R.id.tvb_inject_fragment).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                // 方式一
-                PictureSelector.create(v.getContext())
-                        .openGallery(SelectMimeType.ofAll())
-                        .setImageEngine(GlideEngine.createGlideEngine())
-                        .buildLaunch(R.id.fragment_container, new OnResultCallbackListener<LocalMedia>() {
-                            @Override
-                            public void onResult(ArrayList<LocalMedia> result) {
-                                setTranslucentStatusBar();
-                                analyticalSelectResults(result);
-                            }
+                PictureSelector picker = PictureSelector.create(InjectFragmentActivity.this);
+                OnResultCallbackListener<LocalMedia> callback = new OnResultCallbackListener<LocalMedia>() {
+                    @Override
+                    public void onResult(ArrayList<LocalMedia> result) {
+                        setTranslucentStatusBar();
+                        analyticalSelectResults(result);
+                    }
 
-                            @Override
-                            public void onCancel() {
-                                setTranslucentStatusBar();
-                                Log.i(TAG, "PictureSelector Cancel");
-                            }
-                        });
+                    @Override
+                    public void onCancel() {
+                        setTranslucentStatusBar();
+                        Log.i(TAG, "PictureSelector Cancel");
+                    }
+                };
+                if (SdkVersionUtils.isTIRAMISU()) {
+                    picker.openSystemGallery(SelectMimeType.ofAll()).forSystemResult(callback);
+                } else {
+                    picker.openGallery(SelectMimeType.ofAll())
+                            .setImageEngine(GlideEngine.createGlideEngine())
+                            .buildLaunch(R.id.fragment_container, callback);
+                }
             }
         });
 
         findViewById(R.id.tvb_inject_result_fragment).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                // 方式二
-                PictureSelectorFragment selectorFragment = PictureSelector.create(v.getContext())
+                PictureSelector picker = PictureSelector.create(InjectFragmentActivity.this);
+                if (SdkVersionUtils.isTIRAMISU()) {
+                    picker.openSystemGallery(SelectMimeType.ofAll()).forSystemResult();
+                    return;
+                }
+                PictureSelectorFragment selectorFragment = picker
                         .openGallery(SelectMimeType.ofAll())
                         .setImageEngine(GlideEngine.createGlideEngine())
                         .build();

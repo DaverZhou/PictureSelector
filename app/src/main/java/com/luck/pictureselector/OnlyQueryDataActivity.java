@@ -30,6 +30,7 @@ import com.luck.picture.lib.interfaces.OnQueryDataSourceListener;
 import com.luck.picture.lib.loader.IBridgeMediaLoader;
 import com.luck.picture.lib.utils.DateUtils;
 import com.luck.picture.lib.utils.DensityUtil;
+import com.luck.picture.lib.utils.SdkVersionUtils;
 import com.luck.picture.lib.widget.RecyclerPreloadView;
 
 import java.util.ArrayList;
@@ -46,6 +47,10 @@ public class OnlyQueryDataActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (SdkVersionUtils.isTIRAMISU()) {
+            finish();
+            return;
+        }
         setContentView(R.layout.activity_only_query_data);
         RecyclerPreloadView mRecycler = findViewById(R.id.recycler);
         mRecycler.addItemDecoration(new GridSpacingItemDecoration(4,

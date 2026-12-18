@@ -187,7 +187,7 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
             cb_showCropFrame, cb_preview_audio, cb_original, cb_single_back,
             cb_custom_camera, cbPage, cbEnabledMask, cbEditor, cb_custom_sandbox, cb_only_dir,
             cb_preview_full, cb_preview_scale, cb_inject_layout, cb_time_axis, cb_WithImageVideo,
-            cb_system_album, cb_fast_select, cb_skip_not_gif, cb_not_gif, cb_attach_camera_mode,
+            cb_fast_select, cb_skip_not_gif, cb_not_gif, cb_attach_camera_mode,
             cb_attach_system_mode, cb_camera_zoom, cb_camera_focus, cb_query_sort_order, cb_watermark,
             cb_custom_preview, cb_permission_desc,cb_video_thumbnails, cb_auto_video, cb_selected_anim,
             cb_video_resume, cb_custom_loading;
@@ -238,7 +238,6 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
         cb_isGif = findViewById(R.id.cb_isGif);
         cb_watermark = findViewById(R.id.cb_watermark);
         cb_WithImageVideo = findViewById(R.id.cbWithImageVideo);
-        cb_system_album = findViewById(R.id.cb_system_album);
         cb_fast_select = findViewById(R.id.cb_fast_select);
         cb_preview_full = findViewById(R.id.cb_preview_full);
         cb_preview_scale = findViewById(R.id.cb_preview_scale);
@@ -298,8 +297,7 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
         cb_custom_sandbox.setOnCheckedChangeListener(this);
         cb_crop_circular.setOnCheckedChangeListener(this);
         cb_attach_camera_mode.setOnCheckedChangeListener(this);
-        cb_attach_system_mode.setOnCheckedChangeListener(this);
-        cb_system_album.setOnCheckedChangeListener(this);
+        cb_attach_system_mode.setVisibility(SdkVersionUtils.isTIRAMISU() ? View.VISIBLE : View.GONE);
         cb_compress.setOnCheckedChangeListener(this);
         cb_not_gif.setOnCheckedChangeListener(this);
         cb_skip_not_gif.setOnCheckedChangeListener(this);
@@ -334,15 +332,6 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
             mData.clear();
             mData.addAll(savedInstanceState.getParcelableArrayList("selectorList"));
         }
-        String systemHigh = " (仅支持部分api)";
-        String systemTips = "使用系统图库" + systemHigh;
-        int startIndex = systemTips.indexOf(systemHigh);
-        int endOf = startIndex + systemHigh.length();
-        SpannableStringBuilder builder = new SpannableStringBuilder(systemTips);
-        builder.setSpan(new AbsoluteSizeSpan(DensityUtil.dip2px(getContext(), 12)), startIndex, endOf, Spannable.SPAN_INCLUSIVE_EXCLUSIVE);
-        builder.setSpan(new ForegroundColorSpan(0xFFCC0000), startIndex, endOf, Spannable.SPAN_INCLUSIVE_EXCLUSIVE);
-        cb_system_album.setText(builder);
-
         String cameraHigh = " (默认fragment)";
         String cameraTips = "使用Activity承载Camera相机" + cameraHigh;
         int startIndex2 = cameraTips.indexOf(cameraHigh);
@@ -447,10 +436,13 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
                 CheckBox captureForegroundService = findViewById(R.id.cb_capture_foreground_service);
                 if (mode) {
                     // 进入系统相册
-                    if (cb_system_album.isChecked()) {
+                    if (SdkVersionUtils.isTIRAMISU()) {
                         PictureSelectionSystemModel systemGalleryMode = PictureSelector.create(getContext())
                                 .openSystemGallery(chooseMode)
                                 .setSelectionMode(cb_choose_mode.isChecked() ? SelectModeConfig.MULTIPLE : SelectModeConfig.SINGLE)
+                                .setMaxSelectNum(maxSelectNum)
+                                .setMaxVideoSelectNum(maxSelectVideoNum)
+                                .isWithSelectVideoImage(cb_WithImageVideo.isChecked())
                                 .setCompressEngine(getCompressFileEngine())
                                 .setCropEngine(getCropFileEngine())
                                 .setSkipCropMimeType(getNotSupportCrop())
@@ -1986,8 +1978,8 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
                 videoPlayerEngine = new ExoPlayerEngine();
                 isUseSystemPlayer = false;
                 break;
-            case R.id.rb_ijk_player:
-                videoPlayerEngine = new IjkPlayerEngine();
+            case R.id.rb_gsy_player:
+                videoPlayerEngine = new GsyVideoPlayerEngine();
                 isUseSystemPlayer = false;
                 break;
             case R.id.rb_system_player:
@@ -2233,9 +2225,6 @@ public class MainActivity extends AppCompatActivity implements IBridgePictureBeh
                 break;
             case R.id.cb_mode:
                 cb_attach_camera_mode.setVisibility(isChecked ? View.GONE : View.VISIBLE);
-                break;
-            case R.id.cb_system_album:
-                cb_attach_system_mode.setVisibility(isChecked ? View.VISIBLE : View.GONE);
                 break;
             case R.id.cb_custom_camera:
                 cb_camera_zoom.setVisibility(isChecked ? View.VISIBLE : View.GONE);
